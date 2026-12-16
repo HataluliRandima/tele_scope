@@ -78,7 +78,7 @@ only, so it never ships in a release:
 ```elixir
 def deps do
   [
-    {:tele_scope, "~> 0.1", only: [:dev, :test], runtime: false}
+    {:tele_scope, "~> 0.1.1", only: [:dev, :test], runtime: false}
   ]
 end
 ```
