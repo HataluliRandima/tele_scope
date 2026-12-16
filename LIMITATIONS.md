@@ -70,12 +70,18 @@ fundamental to the approach and should stay documented after the MVP.
   measured one closure of 1,024 ms). Tools that rely on the trace control word themselves (rare) may
   interact with this bit. Concurrent TeleScope tracers on OTP 27+ share it.
 * **Residual burst backlog.** Between the first message of a new hot name and
-  the gate closing, messages still queue: ~12 in a warm VM, 1-27k in the
-  worst measured cases (OTP 26, 12 schedulers in a tight loop), i.e. a few MB
-  transiently. The hard breaker (`max_mailbox: 50_000`) stops tracing beyond
-  that.
+  the gate closing, messages still queue: ~12 in a warm VM, typically 1-27k
+  in the worst measured cases (OTP 26, 12 schedulers in a tight loop), i.e.
+  a few MB transiently. The hard breaker (`max_mailbox: 50_000`) stops
+  tracing beyond that; because messages already in flight still arrive, one
+  run on OTP 29.1.3 peaked at 82k messages (~10 MB) before tracing stopped
+  (`TS011`).
 * **One legacy tracer at a time.** On OTP 26 a second tracer is refused with
-  `{:error, {:already_tracing, pid}}`.
+  `{:error, {:already_tracing, pid}}`. If the current tracer is shutting
+  down (for example its capture's owner just exited), a new one waits up to
+  1 s for it to release the VM-wide state instead of being refused; a
+  genuinely concurrent second capture therefore starts about 1 s later, and
+  without the tracer.
 
 * **VM-wide cost while active**: about 0.3-1.0 us (median) on every
   telemetry call, including events nobody cares about; a full capture
@@ -137,8 +143,9 @@ fundamental to the approach and should stay documented after the MVP.
 * Invocation counting uses `call_count` tracing. On OTP 26 it is global per
   function, so only one TeleScope capture counts at a time: a second
   concurrent capture gets no invocation counts (unknown, never 0, so no
-  false `TS004`) and a `TS011` limitation. Another tool counting the same
-  function with `call_count` would still conflict.
+  false `TS004`) and a `TS011` limitation. As with the tracer, a capture
+  waits up to 1 s for a counting capture that is shutting down. Another
+  tool counting the same function with `call_count` would still conflict.
 
 ## Catalog, diagnostics and metrics
 

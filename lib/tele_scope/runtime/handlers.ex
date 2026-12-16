@@ -109,13 +109,15 @@ defmodule TeleScope.Runtime.Handlers do
   defp start_legacy_janitor(owner) do
     janitor = spawn(fn -> legacy_janitor(Process.monitor(owner), []) end)
 
-    try do
-      Process.register(janitor, @legacy_lock)
-      {:ok, janitor}
-    rescue
-      ArgumentError ->
+    # waits briefly for a tracker that is shutting down
+    # (TeleScope.Runtime.LegacyLock)
+    case TeleScope.Runtime.LegacyLock.register(janitor, @legacy_lock) do
+      :ok ->
+        {:ok, janitor}
+
+      {:error, holder} ->
         Process.exit(janitor, :kill)
-        {:error, {:already_tracking, Process.whereis(@legacy_lock)}}
+        {:error, {:already_tracking, holder}}
     end
   end
 

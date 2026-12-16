@@ -1193,3 +1193,85 @@ is listed as a follow-up.
 
 Not blocking: TS-L2, TS-L5, TS-L6, TS-L7; GitHub Actions major-version
 upgrade (Node 24 actions).
+
+---
+
+## M. OTP 26 lock hand-off: intermittent `pipeline_test` failure (2026-12-16)
+
+**Symptom.** CI on the `v0.1.0` merge commit (`8ebb800`) failed one job:
+`test full pipeline` (`test/tele_scope/pipeline_test.exs`) on Elixir 1.16 /
+OTP 26. The same code passed on the next commit (`7659c4f`). The CI log needs
+GitHub authentication, so it was not read; the cause was reproduced locally
+instead. The earlier unidentified local failure on Elixir 1.15 / OTP 26
+(section K.6b) is consistent with the same cause.
+
+**Root cause.** On OTP 26 the tracer and handler invocation counting each
+hold a VM-wide lock (a registered name). When a capture's owner exits, the
+capture shuts down asynchronously, and its tracer and counting janitor
+release their names a few milliseconds later. A capture started in that
+window was refused both, and ran without dynamic-name discovery or
+invocation counts (reported as `TS011`). Probe (Elixir 1.15.8 / OTP 26.1.2,
+20 attempts each, a new capture started immediately after the previous
+owner was killed):
+
+| | tracer refused | counting unavailable |
+|---|---|---|
+| before the fix | **19/20** | **18/20** |
+| before the fix, after waiting 200 ms | 0/20 | 0/20 |
+| after the fix, immediately | **0/20** | **0/20** |
+
+In the test suite, tests that kill a capture's owner left this window open
+for the next test. When `pipeline_test` came next, its capture had no tracer
+or no counting, and its assertions failed.
+
+**Fix.** `TeleScope.Runtime.LegacyLock` (internal, `@moduledoc false`):
+on contention it monitors the current holder and waits up to 1 s for it to
+exit before retrying, and gives up only if the holder is still alive after
+the wait. Both `Tracer.acquire_lock/1` (legacy backend) and
+`Handlers.start_legacy_janitor/1` use it.
+* Behaviour change: on OTP 26, a genuinely concurrent second capture starts
+  about 1 s later per contended lock, and is then refused as before.
+  Documented in LIMITATIONS.
+* OTP 27+ is unaffected (trace sessions need no lock).
+
+**Tests.**
+* `capture_lifecycle_test.exs` "a capture started right after another
+  capture's owner was killed gets tracer and counting": 5 iterations with no
+  settling time; asserts no `trace_error`, no `invocation_tracking_error`
+  and exact invocation counts. Against the previous lock code on OTP 26 it
+  fails with `trace_error: {:already_tracing, pid}`.
+* `test/tele_scope/runtime/legacy_lock_test.exs` (3 tests): free name;
+  holder exits during the wait; holder stays alive past the wait.
+
+**Test hardening found by the validation.** The first load run exposed a
+second, test-only problem that the lock wait made more likely.
+`tracer_test.exs` "owner death stops tracing" waited the default 100 ms for
+its owner to report a started tracer. A start that waits for a shutting-down
+tracer can take longer. When that assertion failed, the test ended without
+killing its owner, so a live tracer held the lock and 13 later tracer tests
+were refused (14 failures in one run). The same pattern existed in
+`handlers_test.exs` and `observer_test.exs`. All three now wait up to 5 s
+and kill their spawned owner in `on_exit`, so a failed assertion cannot leak
+VM-wide tracing state into later tests.
+
+**Results.**
+* Full suite (`--include peer --include integration --warnings-as-errors`):
+  **2 doctests, 197 tests, 0 failures** on Elixir 1.15.8/26.1.2, 1.17.0/26.1.2,
+  1.17.0/27.0, 1.19.7/28.5 and 1.20.1/29.0, and **199 passed** on
+  1.20.5/29.1.3 (rerun).
+* Full suite on 1.15.8/26.1.2 under CPU load (6 busy loops), after the test
+  hardening: **6/6 passed**. Before: the flake; between the two fixes, 1 of
+  4 runs failed with the cascade described above.
+* **Separate, pre-existing, rare:** one full-suite run on 1.20.5/29.1.3
+  failed `audit_regressions_test.exs` R2 (tracer burst). The gate closed,
+  but the mailbox had already reached 82,244 messages (`status: :overload`,
+  `gate_closures: 1`), above the 50,000 breaker limit and above the
+  1-27k worst case stated in LIMITATIONS. The test passed 20 of 20 times
+  alone, and in every other full run. It is unrelated to this fix (OTP 29
+  uses trace sessions, no lock). Memory stayed bounded by the breaker
+  (about 10 MB transiently). Recorded as a known issue; not fixed here.
+
+**Release impact.** The `v0.1.0` tag (`8ebb800`) does not contain this
+fix. The maintainer decided not to publish 0.1.0 to Hex and to release this
+fix as **0.1.1**, the first version on Hex: `@version "0.1.1"`, CHANGELOG
+`## v0.1.1 (2026-12-16)`, and v0.1.0 marked "tagged, not published on Hex".
