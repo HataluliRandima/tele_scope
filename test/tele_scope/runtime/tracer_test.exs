@@ -133,10 +133,14 @@ defmodule TeleScope.Runtime.TracerTest do
         receive do: (:never -> :ok)
       end)
 
-    assert_receive {:tracer, pid}
+    # Starting can wait up to 1 s for a holder that is shutting down
+    # (OTP 26 lock hand-off), and a failed assertion must not leave the owner
+    # alive holding VM-wide tracing state for the tests that follow.
+    on_exit(fn -> Process.exit(owner, :kill) end)
+    assert_receive {:tracer, pid}, 5_000
     ref = Process.monitor(pid)
     Process.exit(owner, :kill)
-    assert_receive {:DOWN, ^ref, _, _, _}, 1_000
+    assert_receive {:DOWN, ^ref, _, _, _}, 5_000
     Process.sleep(50)
     refute traced?({:telemetry, :execute, 3})
   end

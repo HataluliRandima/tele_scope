@@ -263,11 +263,12 @@ defmodule TeleScope.Runtime.Tracer do
   defp select_backend(other), do: {:error, {:invalid_option, {:backend, other}}}
 
   # Legacy patterns and the `:all` tracer flag are VM-global: one at a time.
+  # waits briefly for a tracer that is shutting down (TeleScope.Runtime.LegacyLock)
   defp acquire_lock(:legacy) do
-    Process.register(self(), @legacy_lock)
-    :ok
-  rescue
-    ArgumentError -> {:error, {:already_tracing, Process.whereis(@legacy_lock)}}
+    case TeleScope.Runtime.LegacyLock.register(self(), @legacy_lock) do
+      :ok -> :ok
+      {:error, holder} -> {:error, {:already_tracing, holder}}
+    end
   end
 
   defp acquire_lock(_), do: :ok

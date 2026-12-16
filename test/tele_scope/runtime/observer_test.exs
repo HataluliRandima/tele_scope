@@ -179,10 +179,12 @@ defmodule TeleScope.Runtime.ObserverTest do
         receive do: (:never -> :ok)
       end)
 
-    assert_receive {:observer, pid, ids}
+    # a failed assertion must not leave the owner (and its handlers) alive
+    on_exit(fn -> Process.exit(owner, :kill) end)
+    assert_receive {:observer, pid, ids}, 5_000
     ref = Process.monitor(pid)
     Process.exit(owner, :kill)
-    assert_receive {:DOWN, ^ref, :process, _, _}, 1_000
+    assert_receive {:DOWN, ^ref, :process, _, _}, 5_000
     current = MapSet.new(:telemetry.list_handlers([]), & &1.id)
     refute Enum.any?(ids, &MapSet.member?(current, &1))
   end

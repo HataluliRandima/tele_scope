@@ -226,6 +226,45 @@ defmodule TeleScope.CaptureLifecycleTest do
     assert handler_tracking_limits.(cat_c) == []
   end
 
+  # OTP 26 lock hand-off: a capture whose owner was killed releases the
+  # legacy tracer and invocation-counting locks a few ms later. A capture
+  # started in that window used to be refused both (19/20 and 18/20 in a
+  # probe; CI flake in pipeline_test). It now waits for the release.
+  test "a capture started right after another capture's owner was killed gets tracer and counting" do
+    name = [:lifecycle, :handoff]
+    :telemetry.attach("handoff", name, &TsM2Handler.handle/4, nil)
+    on_exit(fn -> :telemetry.detach("handoff") end)
+    catalog = catalog_of([name])
+
+    for _ <- 1..5 do
+      parent = self()
+
+      owner =
+        spawn(fn ->
+          {:ok, pid} = TeleScope.start_capture(catalog, duration: 30_000)
+          send(parent, {:started, pid})
+          receive do: (:never -> :ok)
+        end)
+
+      assert_receive {:started, _}, 5_000
+      Process.exit(owner, :kill)
+
+      # no settling time on purpose
+      {:ok, cap} = TeleScope.start_capture(catalog, duration: 30_000)
+      Process.sleep(50)
+      for _ <- 1..3, do: :telemetry.execute(name, %{v: 1}, %{})
+      cat = TeleScope.stop_capture(catalog, cap)
+
+      assert cat.runtime.trace_error == nil
+      assert cat.runtime.invocation_tracking_error == nil
+
+      assert [%{invocations: 3}] =
+               Enum.filter(Catalog.get(cat, name).handlers, &(&1.id == "handoff"))
+    end
+
+    assert own_handlers() == []
+  end
+
   defp wait_until(fun, attempts \\ 100) do
     cond do
       fun.() ->

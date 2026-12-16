@@ -1,6 +1,21 @@
 # Changelog
 
-## v0.1.0 (2026-12-16)
+## v0.1.1 (2026-12-16)
+
+First version published on Hex. Same public interface as v0.1.0, plus one
+OTP 26 fix.
+
+### Fixed
+- OTP 26: a capture started right after another capture's owner exited was
+  refused the tracer and handler invocation counting while the previous
+  capture was still shutting down (19 of 20 attempts in a probe), so it ran
+  without dynamic-name discovery or invocation counts (reported as `TS011`).
+  This caused an intermittent CI failure of `pipeline_test.exs` on OTP 26.
+  Both VM-wide locks now wait up to 1 s for a holder that is exiting.
+  A genuinely concurrent second capture on OTP 26 is still refused, after
+  that wait.
+
+## v0.1.0 (2026-12-16; tagged, not published on Hex)
 
 First stable release: everything in v0.1.0-rc.1, plus a defined public
 interface (STABILITY.md) and the remaining CI gaps closed (final release

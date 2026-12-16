@@ -70,7 +70,11 @@ defmodule TeleScope.Runtime.HandlersTest do
         receive do: (:never -> :ok)
       end)
 
-    assert_receive {:tracker, tracker}
+    # Starting can wait up to 1 s for a holder that is shutting down
+    # (OTP 26 lock hand-off), and a failed assertion must not leave the owner
+    # alive holding VM-wide tracing state for the tests that follow.
+    on_exit(fn -> Process.exit(owner, :kill) end)
+    assert_receive {:tracker, tracker}, 5_000
     assert {H, :handle, 4} in tracker.mfas
     Process.exit(owner, :kill)
     Process.sleep(100)

@@ -3,7 +3,7 @@
 **Find, observe and check the `:telemetry` events of an Elixir or Erlang
 application, including those emitted by its dependencies.**
 
-> Status: `0.1.0`, the first stable release. What is covered by Semantic
+> Status: `0.1.1`, the first stable release on Hex. What is covered by Semantic
 > Versioning (the CLI and its exit statuses, diagnostic codes, the
 > `TeleScope` API and the JSON schema) is defined in
 > [STABILITY.md](STABILITY.md); modules grouped as "Internals" in the docs
