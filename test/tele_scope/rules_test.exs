@@ -138,6 +138,17 @@ defmodule TeleScope.RulesTest do
       def on_call(_, _, _), do: [{:execute, [[:rule_app, :from_good_rule]], %{}}]
     end
 
+    # TS-L11: rules watching the *same* call as each other
+    defmodule SameCallRuleA do
+      def watched_calls, do: [{RuleApp.Lib, :go, 1}]
+      def on_call(_, _, _), do: [{:execute, [[:rule_app, :from_rule_a]], %{}}]
+    end
+
+    defmodule SameCallRuleB do
+      def watched_calls, do: [{RuleApp.Lib, :go, 1}, {RuleApp.Lib, :go, 1}]
+      def on_call(_, _, _), do: [{:execute, [[:rule_app, :from_rule_b]], %{}}]
+    end
+
     setup do
       dir = tmp_dir("failing_call_rules")
 
@@ -201,6 +212,34 @@ defmodule TeleScope.RulesTest do
 
         # limitations never fail a check
         assert %{status: :passed} = TeleScope.Diagnostics.evaluate([diag], strict: true)
+      end
+    end
+
+    # final release audit TS-L11: the rule index was %{mfa => rule}, so only
+    # the last rule watching a call was ever called
+    test "every rule watching the same call contributes its events", %{dir: dir} do
+      cat = catalog([{:rule_app, dir}], rules: [SameCallRuleA, SameCallRuleB])
+
+      assert %{sources: a} = Catalog.get(cat, [:rule_app, :from_rule_a])
+      assert %{sources: b} = Catalog.get(cat, [:rule_app, :from_rule_b])
+      assert MapSet.member?(a, :static_resolved) and MapSet.member?(b, :static_resolved)
+
+      # a rule listing the same MFA twice is still called once per call site
+      sites = for e <- [Catalog.get(cat, [:rule_app, :from_rule_b])], s <- e.call_sites, do: s
+      assert [%{module: RuleApp.Caller, via: {:rule, SameCallRuleB}}] = sites
+    end
+
+    test "a failing rule does not stop another rule watching the same call", %{dir: dir} do
+      for failing <- [ThrowingCallRule, ExitingCallRule, RaisingCallRule] do
+        for rules <- [[failing, SameCallRuleA], [SameCallRuleA, failing]] do
+          cat = catalog([{:rule_app, dir}], rules: rules)
+          assert Catalog.get(cat, [:rule_app, :from_rule_a]), inspect(rules)
+
+          assert [%{detail: %{rule: ^failing}}] =
+                   cat
+                   |> TeleScope.Diagnostics.run()
+                   |> Enum.filter(&(&1.code == "TS012"))
+        end
       end
     end
   end

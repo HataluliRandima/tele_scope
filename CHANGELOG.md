@@ -127,6 +127,9 @@ development.
   any compilation Mix regenerated TeleScope's `.app` on the next invocation
   and printed that to stdout before the JSON. The fixture now compiles its
   dependencies before asserting on stdout (TS-M5).
+- When several call-site rules watched the same MFA, only the last one was
+  called. Every rule is now called, in the order given, and a failing rule
+  does not stop the others (TS-L11).
 
 ### CI
 - Installs Hex and rebar3 explicitly, runs the integration tests, fails on

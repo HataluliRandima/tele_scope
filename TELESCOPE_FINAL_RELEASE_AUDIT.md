@@ -931,15 +931,25 @@ For comparison, before the remediation: the full suite failed 5 of 8
 repeated runs on OTP 26 (all in the stdout-JSON integration tests), and
 `cli_test.exs` alone failed 1 of 3.
 
-### K.5 Found during remediation (not fixed: out of scope)
+### K.5 Found during remediation
 
-**TS-L11 - Only one call-site rule runs per watched MFA - Low.**
+**TS-L11 - Only one call-site rule runs per watched MFA - Low - FIXED
+(follow-up commit).**
 `Analyzer.rule_index/1` (`analyzer.ex`) builds `%{mfa => rule}`, so when two
 rules list the same MFA in `watched_calls/0`, only the last one is called.
 Found while writing the TS-M1 tests (a healthy rule watching the same call
 masked the failing one). Default rules do not overlap. Third-party rules can.
-Fix: index `%{mfa => [rule]}` and call every rule. Acceptance: two rules on
-one MFA both contribute events.
+Fix: `rule_index/1` now returns `%{mfa => [rule]}` (rules in the order
+given, duplicates removed) and `maybe_rule/5` calls each rule through
+`apply_rule/7`, so a failing rule (TS-M1 isolation) does not stop the
+others. Tests (`rules_test.exs`): "every rule watching the same call
+contributes its events" and "a failing rule does not stop another rule
+watching the same call" (throw, exit and raise, in both orders). Both fail
+against the code of commit `84d8c53` and pass after the fix. Full suite
+after the fix: **2 doctests, 177 tests, 0 failures** on Elixir 1.17.0 /
+OTP 26.1.2 and 1.20.5 / OTP 29.1.3; `mix compile --warnings-as-errors`,
+`mix format --check-formatted` and `mix docs --warnings-as-errors` pass.
+The other three local pairs were not re-run for this follow-up.
 
 ### K.6 Not verified
 
@@ -963,8 +973,7 @@ Before `0.1.0-rc.1`:
 3. Tag `v0.1.0-rc.1` on the published commit (TS-L1).
 
 Before `0.1.0`: unchanged from section H (TS-M2, TS-L10 API/JSON stability,
-TS-L9 Elixir 1.16 and umbrella in CI, validation with the published package),
-plus TS-L11.
+TS-L9 Elixir 1.16 and umbrella in CI, validation with the published package).
 
 ### K.8 Updated recommendation
 
@@ -979,12 +988,12 @@ section H.
 Answers to section J, as changed by the remediation:
 1. *Technically ready for Hex.pm?* Yes for the rc, after the three K.7 steps.
 2. *Reliable enough for external users?* The three wrong-verdict cases are
-   gone (failing rules, LLM token keys, flaky JSON tests), and the stdout
-   behaviour is documented. TS-M2 (OTP 26, concurrent captures) and TS-L11
-   remain.
+   gone (failing rules, LLM token keys, flaky JSON tests), the stdout
+   behaviour is documented, and TS-L11 is fixed. TS-M2 (OTP 26, concurrent
+   captures) remains.
 3. *Public APIs stable?* Unchanged: fine for an rc, undecided for 0.1.0. No
    public signature changed; the new `{:rule_failed, rule, message}` error
    reason is additive.
 4. *Critical security concerns?* None (section E unchanged).
 5. *Tasks before rc.1:* K.7.
-6. *Tasks before 0.1.0:* section H "Before promoting to 0.1.0", plus TS-L11.
+6. *Tasks before 0.1.0:* section H "Before promoting to 0.1.0".
