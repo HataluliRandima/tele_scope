@@ -52,6 +52,10 @@ defmodule Mix.Tasks.Telemetry.Check do
 
   A compilation failure of the project exits non-zero as reported by
   `mix compile`.
+
+  **Stability:** the task name, its options and exit statuses, and the
+  `--format json` document are public, covered by Semantic Versioning; the
+  console output is not. See the [Stability guide](STABILITY.md).
   """
   use Mix.Task
 

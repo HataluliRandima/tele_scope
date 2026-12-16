@@ -12,6 +12,9 @@ defmodule TeleScope.Discovery.Rules.PlugTelemetry do
       `Plug.Telemetry.call(conn, Plug.Telemetry.init([event_prefix: prefix]))`
 
   Both shapes are handled here, statically, from the caller's BEAM.
+
+  **Stability:** the module name is public (it can be listed in the
+  `:rules` option); its functions are internal.
   """
   @behaviour TeleScope.Discovery.Rule
 

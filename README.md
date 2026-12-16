@@ -4,9 +4,11 @@
 application, including those emitted by its dependencies.**
 
 > Status: **release candidate** (`0.1.0-rc.1`), not yet published on Hex.
-> The CLI, the diagnostic codes and the `TeleScope` module are the
-> supported interface; modules grouped as "Internals" in the docs may
-> still change. See the [CHANGELOG](CHANGELOG.md) and [ROADMAP](ROADMAP.md).
+> What is covered by Semantic Versioning (the CLI and its exit statuses,
+> diagnostic codes, the `TeleScope` API and the JSON schema) is defined in
+> [STABILITY.md](STABILITY.md); modules grouped as "Internals" in the docs
+> are not covered. See also the [CHANGELOG](CHANGELOG.md) and
+> [ROADMAP](ROADMAP.md).
 
 ## Why
 
@@ -337,11 +339,13 @@ Security notes and trust boundaries:
   in about 0.6 s; 66 of the 79 names that fired under load (83.5 %) were
   predicted exactly, and the rest were discovered by the tracer
   ([SPIKE_RESULTS.md](SPIKE_RESULTS.md)).
-* CI runs the test suite on five Elixir/OTP pairs (1.15/26, 1.17/27,
-  1.18/27, 1.19/28, 1.20/29) and on `:telemetry` 1.0.0, 1.1.0, 1.2.1, 1.3.0
-  and 1.4.3, and runs `mix telemetry.check --strict` on a freshly generated
-  Phoenix application. Elixir 1.16 and other Elixir/OTP pairs are not
-  tested ([COMPATIBILITY_REVIEW.md](https://github.com/HataluliRandima/tele_scope/blob/main/COMPATIBILITY_REVIEW.md)).
+* CI runs the test suite, including end-to-end tests of the mix tasks in
+  a generated project and in a generated umbrella project, on six
+  Elixir/OTP pairs (1.15/26, 1.16/26, 1.17/27, 1.18/27, 1.19/28, 1.20/29)
+  and on `:telemetry` 1.0.0, 1.1.0, 1.2.1, 1.3.0, 1.4.0 and 1.4.3, scans the
+  dependencies for security advisories, and runs `mix telemetry.check
+  --strict` on a freshly generated Phoenix application. Other Elixir/OTP
+  pairs are not tested ([COMPATIBILITY_REVIEW.md](https://github.com/HataluliRandima/tele_scope/blob/main/COMPATIBILITY_REVIEW.md)).
 
 ## Contributing
 

@@ -18,7 +18,7 @@ executed on that combination; "CI" means the GitHub Actions workflow ran it.
 | 1.19.7 | 28.5 | trace sessions | full suite passes | 1.19 / 28 |
 | 1.20.1 | 29.0 | trace sessions | full suite passes | 1.20 / 29 |
 | 1.20.5 | 29.1.3 | trace sessions | full suite passes | - |
-| 1.16 | any | - | **not tested** | **not tested** |
+| 1.16 | 26 | legacy | not installed | 1.16 / 26 (added for 0.1.0) |
 | any other pairing | - | - | **not tested** | **not tested** |
 | any | 24, 25 | - | **not tested**; see minimum OTP below | - |
 

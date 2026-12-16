@@ -14,6 +14,9 @@ defmodule TeleScope.Discovery.Rules.Ecto do
   Not covered (documented limitation): prefixes changed in a repo's `init/2`
   callback, per-call `:telemetry_event` options, and repos started
   dynamically with a different `:telemetry_prefix`.
+
+  **Stability:** the module name is public (it can be listed in the
+  `:rules` option); its functions are internal.
   """
   @behaviour TeleScope.Discovery.Rule
 

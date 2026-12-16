@@ -17,6 +17,9 @@ defmodule TeleScope.Runtime.Handlers do
 
   Handler `config` terms are never copied into results (they may contain
   credentials); only their type is reported.
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
 
   @compile {:no_warn_undefined, :trace}

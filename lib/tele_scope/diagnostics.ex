@@ -47,6 +47,11 @@ defmodule TeleScope.Diagnostics do
 
   The list returned by `run/1` is deterministic: sorted by severity, code,
   event and message.
+
+  **Stability:** codes, check atoms, severities, the diagnostic map keys,
+  `run/1`, `evaluate/2`, `counts/1`, `definitions/0` and `definition/1` are
+  public API (see the [Stability guide](STABILITY.md)). Message, title and
+  suggestion texts and the contents of `detail` are not covered.
   """
 
   alias TeleScope.{Catalog, Event, EventName}

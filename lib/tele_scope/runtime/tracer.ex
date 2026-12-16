@@ -57,6 +57,9 @@ defmodule TeleScope.Runtime.Tracer do
   names; stops when its owner dies.
 
   Counts reported by the tracer are **lower bounds**. Use the observer for counts.
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
   use GenServer
 

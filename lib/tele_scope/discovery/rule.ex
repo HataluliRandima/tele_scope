@@ -19,6 +19,12 @@ defmodule TeleScope.Discovery.Rule do
   caller and the rule is reported as having produced nothing.
 
   Third-party libraries (or users) can add rules with the `:rules` option.
+
+  **Stability:** the callbacks, their result shapes and the context keys
+  are public API, covered by Semantic Versioning. `on_call/3` receives
+  Erlang abstract forms of the running OTP release, whose format OTP owns;
+  prefer the `eval_name` and `literal` helpers. See the
+  [Stability guide](STABILITY.md).
   """
 
   alias TeleScope.EventName

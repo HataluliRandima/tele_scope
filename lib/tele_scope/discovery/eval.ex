@@ -17,6 +17,9 @@ defmodule TeleScope.Discovery.Eval do
   Everything else becomes an unknown part. The evaluator never executes code.
   Alternatives are capped at `@max_alternatives`; beyond that the result
   collapses to a single unknown pattern so analysis stays linear.
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
 
   alias TeleScope.EventName

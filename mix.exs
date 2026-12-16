@@ -48,7 +48,7 @@ defmodule TeleScope.MixProject do
       # explicit allowlist: spike/, experiments/, bench/ and their results are
       # repository evidence, not part of the package
       files:
-        ~w(lib mix.exs README.md LICENSE CHANGELOG.md DIAGNOSTICS.md LIMITATIONS.md ARCHITECTURE.md BENCHMARKS.md SPIKE_RESULTS.md ROADMAP.md VALIDATION.md .formatter.exs)
+        ~w(lib mix.exs README.md LICENSE CHANGELOG.md STABILITY.md DIAGNOSTICS.md LIMITATIONS.md ARCHITECTURE.md BENCHMARKS.md SPIKE_RESULTS.md ROADMAP.md VALIDATION.md .formatter.exs)
     ]
   end
 
@@ -58,6 +58,7 @@ defmodule TeleScope.MixProject do
       source_ref: "v#{@version}",
       extras: [
         "README.md",
+        "STABILITY.md",
         "DIAGNOSTICS.md",
         "LIMITATIONS.md",
         "ARCHITECTURE.md",
@@ -69,39 +70,40 @@ defmodule TeleScope.MixProject do
         "CHANGELOG.md"
       ],
       groups_for_extras: [
-        Guides: ["README.md", "DIAGNOSTICS.md", "LIMITATIONS.md"],
+        Guides: ["README.md", "STABILITY.md", "DIAGNOSTICS.md", "LIMITATIONS.md"],
         Design: ["ARCHITECTURE.md", "BENCHMARKS.md", "VALIDATION.md", "SPIKE_RESULTS.md"],
         Project: ["ROADMAP.md", "CONTRIBUTING.md", "CHANGELOG.md"]
       ],
+      # mirrors STABILITY.md: what is covered by Semantic Versioning
       groups_for_modules: [
-        API: [
+        "Public API": [
           TeleScope,
           TeleScope.Catalog,
           TeleScope.Event,
           TeleScope.EventName,
+          TeleScope.Discovery.CallSite,
+          TeleScope.Diagnostics,
+          TeleScope.Metrics,
           TeleScope.CaptureError
         ],
         "Mix tasks": [Mix.Tasks.Telemetry.Explore, Mix.Tasks.Telemetry.Check],
-        "Diagnostics & metrics": [TeleScope.Diagnostics, TeleScope.Metrics],
-        Reporters: [TeleScope.Reporters.Console, TeleScope.Reporters.JSON],
-        "Discovery rules": [
+        "Extension: discovery rules": [
           TeleScope.Discovery.Rule,
           TeleScope.Discovery.Rules.Ecto,
           TeleScope.Discovery.Rules.PlugTelemetry
         ],
-        "Runtime (advanced)": [
+        "Internals (not covered by SemVer)": [
           TeleScope.Runtime.Capture,
           TeleScope.Runtime.Tracer,
           TeleScope.Runtime.Observer,
           TeleScope.Runtime.Handlers,
-          TeleScope.Runtime.Shape
-        ],
-        "Internals (unstable)": [
+          TeleScope.Runtime.Shape,
+          TeleScope.Reporters.Console,
+          TeleScope.Reporters.JSON,
           TeleScope.Discovery.Scanner,
           TeleScope.Discovery.Analyzer,
           TeleScope.Discovery.Eval,
-          TeleScope.Discovery.Beam,
-          TeleScope.Discovery.CallSite
+          TeleScope.Discovery.Beam
         ]
       ]
     ]

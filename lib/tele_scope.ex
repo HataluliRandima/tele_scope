@@ -20,6 +20,9 @@ defmodule TeleScope do
       catalog = TeleScope.capture(catalog, duration: 10_000)
       TeleScope.diagnose(catalog)
       TeleScope.recommend_metrics(catalog) |> TeleScope.Metrics.to_code() |> IO.puts()
+
+  **Stability:** public API, covered by Semantic Versioning; see the
+  [Stability guide](STABILITY.md).
   """
 
   alias TeleScope.{Catalog, Diagnostics, Metrics}
@@ -89,8 +92,16 @@ defmodule TeleScope do
 
   Every *literal* event in the catalog gets an observer handler; the tracer
   (if `trace: true`, the default) discovers names that are not in the
-  catalog. See `TeleScope.Runtime.Capture` for options (`:duration`,
-  `:trace`, `:track_handlers`, `:observer`, `:tracer`).
+  catalog.
+
+  Options (covered by Semantic Versioning, see the
+  [Stability guide](STABILITY.md)):
+    * `:duration` - capture window in ms (default 10_000; at most 600_000
+      while tracing unless `tracer: [allow_long: true]`)
+    * `:trace` - discover names that are not in the catalog (default `true`)
+    * `:track_handlers` - count handler invocations (default `true`)
+    * `:observer` - `[sample_rate: 0.0 < r <= 1.0, max_events: n]`
+    * `:tracer` - `[max_names: n, max_mailbox: n, allow_long: boolean]`
 
   If the tracer cannot start (for example another TeleScope tracer is
   running on OTP 26), the capture continues with the observer only and the

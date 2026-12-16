@@ -1,5 +1,10 @@
 defmodule TeleScope.Reporters.Console do
-  @moduledoc "Human-readable text report."
+  @moduledoc """
+  Human-readable text report.
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
+  """
 
   alias TeleScope.{Catalog, Event, EventName}
   alias TeleScope.Discovery.CallSite
