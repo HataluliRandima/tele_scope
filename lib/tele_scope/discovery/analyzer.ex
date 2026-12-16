@@ -17,6 +17,9 @@ defmodule TeleScope.Discovery.Analyzer do
   template. Within a module this is iterated to a fixpoint (wrapper chains,
   default-argument clauses); across modules the scanner feeds in the
   templates of other modules (`external_templates`).
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
 
   alias TeleScope.Discovery.{CallSite, Eval}

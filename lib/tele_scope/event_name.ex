@@ -20,6 +20,11 @@ defmodule TeleScope.EventName do
     * `:partial`  - at least one known atom and at least one unknown part
     * `:dynamic`  - no known atoms at all
     * `:invalid`  - statically provably not a valid event name
+
+  **Stability:** the pattern representation, `classify/1`, `literal?/1`,
+  `matches?/2`, `format/1`, `dotted/1`, `valid_name?/1` and `span_split/1`
+  are public API (see the [Stability guide](STABILITY.md)); the other
+  functions are internal.
   """
 
   @type origin :: :unknown | {:param, non_neg_integer()}

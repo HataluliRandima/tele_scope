@@ -43,6 +43,9 @@ defmodule TeleScope.Runtime.Observer do
     * Also attaches to `[:telemetry, :handler, :failure]` to record which
       handlers were detached for failing (handler id + event, no reason or
       stacktrace values).
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
   use GenServer
 

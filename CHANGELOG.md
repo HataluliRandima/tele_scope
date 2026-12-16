@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+Preparation for 0.1.0 (final release audit TS-L10 and TS-L9).
+
+### Added
+- STABILITY.md defines what Semantic Versioning covers: the CLI options and
+  exit statuses, diagnostic codes and map keys, the `TeleScope` API and the
+  documented parts of `Catalog`, `Event`, `EventName`, `CallSite`,
+  `Diagnostics`, `Metrics` and `CaptureError`, the JSON schema version 1,
+  and the `TeleScope.Discovery.Rule` behaviour. Every module's
+  documentation states whether it is public or internal, and the docs group
+  internals as "not covered by SemVer". A contract test pins the covered
+  functions, fields, callbacks and JSON keys to STABILITY.md.
+- `TeleScope.capture/2` documents its covered options directly instead of
+  pointing to the internal `TeleScope.Runtime.Capture`.
+- End-to-end tests of the mix tasks in a generated umbrella project.
+
+### Changed
+- The JSON schema version 1 is now covered by Semantic Versioning (keys are
+  only added within version 1); it was previously documented as not stable.
+
+### CI
+- New jobs: Elixir 1.16 / OTP 26 and `:telemetry` 1.4.0.
+- Dependency security advisories are checked with `mix deps.audit`
+  (mix_audit 2.1.5, installed as an escript; not a package dependency).
+- GitHub Actions are pinned to commit SHAs, and the Phoenix generator used by
+  the smoke test is pinned (`phx_new` 1.8.19).
+
 ## v0.1.0-rc.1 (unreleased)
 
 First release candidate, following the engineering spike, real-app

@@ -12,6 +12,9 @@ defmodule TeleScope.Discovery.Beam do
       `debug_info: false`, some Erlang builds).
 
   Every function returns tagged tuples; nothing in here raises on bad input.
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
 
   @type load_error ::

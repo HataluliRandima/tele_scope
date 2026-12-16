@@ -6,6 +6,9 @@ defmodule TeleScope.Reporters.JSON do
   built-in `JSON` module only exists from 1.18). Event names are encoded as
   arrays of strings plus a dotted `id`; MFAs as `"Mod.fun/arity"`; any other
   non-JSON term (pids, refs, tuples) with `inspect/1`.
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
 
   alias TeleScope.{Catalog, Event, EventName}

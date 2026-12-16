@@ -13,6 +13,9 @@ defmodule TeleScope.Runtime.Shape do
   Shapes are computed at depth 1 on purpose: nested maps are tagged `:map`.
   Recursing would multiply the per-event cost and the number of distinct
   shapes (see LIMITATIONS.md).
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
 
   @type type_tag ::

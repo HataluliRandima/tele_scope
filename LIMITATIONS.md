@@ -161,7 +161,9 @@ fundamental to the approach and should stay documented after the MVP.
 * Metric suggestions are heuristics: units for `*_time` measurements that are
   not part of a `:telemetry.span/3` span are guesses (flagged), and gauges are
   recognised by name only.
-* The JSON schema (version 1) is not stable yet.
+* The JSON schema (version 1) is covered by Semantic Versioning from 0.1.0:
+  keys are only added within version 1 (STABILITY.md, section 4). The
+  console output is not covered.
 
 ## Mix tasks
 
@@ -206,11 +208,11 @@ fundamental to the approach and should stay documented after the MVP.
   covered by an automated test. Each attach/detach then rewrites a
   persistent term (a VM-wide literal-area scan): one `attach` went from
   15 us to 4.5 ms with 200 handlers attached.
-* Umbrella projects: verified manually by the final audit (static check,
-  JSON, `--runtime` from the umbrella root), not by an automated test.
-  Diagnostic locations are relative to the child application.
-* Elixir 1.16 (not tested locally or in CI); Elixir/OTP pairs other than
-  those in COMPATIBILITY_REVIEW.md; macOS and Windows.
+* Umbrella projects are covered by an automated end-to-end test
+  (`test/integration/umbrella_test.exs`); diagnostic locations are
+  relative to the child application.
+* Elixir/OTP pairs other than those in COMPATIBILITY_REVIEW.md (Elixir 1.16
+  is tested in CI only); macOS and Windows.
 * Postgres-backed apps under `--runtime --serve`.
 
 ## Environment

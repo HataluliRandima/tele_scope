@@ -4,6 +4,9 @@ defmodule TeleScope.CaptureError do
   runtime capture cannot be started or is no longer running.
 
   `reason` is the underlying error term; `message/1` explains it.
+
+  **Stability:** public API, covered by Semantic Versioning; see the
+  [Stability guide](STABILITY.md). The message text is not covered.
   """
   defexception [:reason]
 

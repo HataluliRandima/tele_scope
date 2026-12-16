@@ -9,6 +9,9 @@ defmodule TeleScope.Runtime.Capture do
 
   Observer counts for names discovered by the tracer start at the moment of
   discovery; the first occurrence(s) are only seen by the tracer.
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
   use GenServer
 

@@ -17,6 +17,10 @@ defmodule TeleScope.Catalog do
       (a capture is a point-in-time window, not cumulative history).
     * Spans: `:span` call sites expand to `prefix ++ [:start|:stop|:exception]`;
       any name ending in one of those suffixes gets `span: %{prefix, role}`.
+
+  **Stability:** the struct (as an opaque value), `events/1`, `get/2` and
+  `summary/1` are public API, covered by Semantic Versioning; the other
+  functions are internal. See the [Stability guide](STABILITY.md).
   """
 
   alias TeleScope.{Event, EventName}

@@ -48,6 +48,10 @@ defmodule Mix.Tasks.Telemetry.Explore do
     * `2` - invalid usage, Erlang/OTP older than 26, or `--runtime` could
       not run (the capture could not start, or the application failed to
       boot)
+
+  **Stability:** the task name, its options and exit statuses, and the
+  `--format json` document are public, covered by Semantic Versioning; the
+  console output is not. See the [Stability guide](STABILITY.md).
   """
   use Mix.Task
 

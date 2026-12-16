@@ -27,6 +27,10 @@ defmodule TeleScope.Event do
     * `:static_only` - no runtime capture covered this name
     * `:referenced_only` - only consumers (handlers/metrics) mention it; no
       emitter was found (possible typo, dynamic emitter, or unscanned code)
+
+  **Stability:** the fields listed in the [Stability guide](STABILITY.md),
+  `status/1`, `confidence/1` and `emitter_known?/1` are public API, covered
+  by Semantic Versioning; the other fields and functions are internal.
   """
 
   @emitter_sources [

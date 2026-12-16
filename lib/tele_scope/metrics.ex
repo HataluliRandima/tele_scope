@@ -24,6 +24,9 @@ defmodule TeleScope.Metrics do
     * `:high` - measurement observed at runtime with a numeric type
     * `:medium` - guaranteed by the `:telemetry.span/3` contract
     * `:low` - naming convention only, not verified
+
+  **Stability:** `recommend/2` and `to_code/1` are public API (see the
+  [Stability guide](STABILITY.md)); the generated code text is not covered.
   """
 
   alias TeleScope.{Catalog, Event, EventName}

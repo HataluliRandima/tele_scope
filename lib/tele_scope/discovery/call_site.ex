@@ -15,6 +15,10 @@ defmodule TeleScope.Discovery.CallSite do
     * `{:wrapper, {m, f, a}, wrapper_line}` - argument substituted into a
       wrapper function that calls telemetry
     * `{:rule, rule_module}` - produced by a configuration/library rule
+
+  **Stability:** the fields `kind`, `app`, `module`, `function`, `file`,
+  `line` and `patterns` are public (read-only) API; the other fields and
+  functions are internal. See the [Stability guide](STABILITY.md).
   """
 
   @type t :: %__MODULE__{

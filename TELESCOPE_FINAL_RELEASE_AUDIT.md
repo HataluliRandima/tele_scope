@@ -369,7 +369,7 @@ case, UX, hygiene).
 * **Fix:** check `System.otp_release()` in the Mix tasks and
   `TeleScope.capture/2`, with a clear message.
 
-### TS-L9 - CI coverage gaps - Low
+### TS-L9 - CI coverage gaps - Low (FIXED for 0.1.0, see section L)
 
 * No Elixir 1.16 job anywhere (CI or local). Each Elixir version runs on one
   OTP release only.
@@ -382,7 +382,7 @@ case, UX, hygiene).
 * The integration tests run the tasks in subprocesses, so `mix test --cover`
   reports 10-23 % for the Mix modules although they are exercised end to end.
 
-### TS-L10 - Public API boundary and JSON schema stability are undecided - Low (for rc), blocking for 0.1.0
+### TS-L10 - Public API boundary and JSON schema stability are undecided - Low (for rc), blocking for 0.1.0 (FIXED, see section L)
 
 * Every module is public and documented. Discovery internals are grouped as
   "Internals (unstable)" but not hidden (`@moduledoc false`).
@@ -1097,3 +1097,84 @@ Answers to section J, as changed by the remediation:
 4. *Critical security concerns?* None (section E unchanged).
 5. *Tasks before rc.1:* K.8.
 6. *Tasks before 0.1.0:* K.8 "Before `0.1.0`".
+
+---
+
+## L. Preparation for 0.1.0: TS-L10 and TS-L9 (2026-12-16)
+
+Done on branch `v0.1.0-stability`, from `main` after `v0.1.0-rc.1` was
+tagged. The package version is unchanged (`0.1.0-rc.1`); bumping it to
+`0.1.0` is a release decision for the maintainer.
+
+### L.1 TS-L10 - Public API and JSON stability (FIXED)
+
+* **STABILITY.md** (new, shipped in the package and in the docs) defines
+  what Semantic Versioning covers, and what "breaking" means:
+  1. the CLI: task names, documented options, exit statuses, but not the
+     console text;
+  2. diagnostic codes and check atoms, allowed severities, the limitation
+     rule and the diagnostic map keys, but not message texts or `detail`;
+  3. the Elixir API: `TeleScope` and its documented options, plus the
+     listed parts of `Catalog`, `Event`, `EventName`, `CallSite`,
+     `Diagnostics`, `Metrics` and `CaptureError`;
+  4. both JSON documents (schema version 1), key by key; keys are only added
+     within version 1;
+  5. the `Discovery.Rule` behaviour, with the caveat that `on_call/3`
+     receives OTP-defined abstract forms;
+  6. an explicit list of internals: `Discovery.Scanner/Analyzer/Eval/Beam`,
+     `Runtime.*`, `Reporters.*`, unlisted functions, and the runtime
+     footprint.
+* Every module's documentation ends with a **Stability** statement (public,
+  partly public, or internal). The ExDoc groups mirror STABILITY.md:
+  "Public API", "Mix tasks", "Extension: discovery rules", and "Internals
+  (not covered by SemVer)". Internals were not hidden with `@moduledoc
+  false`, so no documentation page or function disappears.
+* `TeleScope.capture/2` documents its covered options instead of pointing
+  to the internal `TeleScope.Runtime.Capture`. README's status note and
+  LIMITATIONS ("JSON schema ... not stable yet") were updated.
+* **Contract test** `test/tele_scope/stability_test.exs` (6 tests): covered
+  functions exist and are named in STABILITY.md; covered `Event` and
+  `CallSite` fields exist; the `Rule` callbacks exist; diagnostic maps have
+  exactly the documented keys; both JSON documents have exactly the
+  documented top-level, event, call-site, pattern, span and diagnostic keys;
+  and every pinned key appears in STABILITY.md. On its first run it caught
+  `CaptureError.exception/1` and `message/1` missing from the document.
+* No public function, option or JSON key was removed or renamed.
+
+### L.2 TS-L9 - CI gaps (FIXED)
+
+| Gap | Change | Verified |
+|---|---|---|
+| No Elixir 1.16 job | `test` matrix: Elixir 1.16 / OTP 26 | **CI only** (1.16 is not installed locally) |
+| No automated umbrella test | `test/integration/umbrella_test.exs` (4 tests): an umbrella with `core` (emitter, booting app) and `web` (handler typo); from the root: default check passes with the TS002 warning, `--strict` exits 1, JSON via `--output` (TS002 `fails_check`, `project_consumer: true`), `explore` lists every child's events, `--runtime` starts the children and observes the boot event | locally, all pairs (L.3) |
+| Actions pinned by tag | `actions/checkout@11d5960a...` (v4.4.0), `erlef/setup-beam@54075bcc...` (v1.24.1), `actions/cache@0057852b...` (v4.3.0), each with a version comment | SHAs resolved with `git ls-remote` against the action repositories; YAML parsed; no unpinned `uses:` |
+| Unpinned `phx_new` | `mix archive.install hex phx_new 1.8.19` (latest stable on hex.pm on 2026-12-16) | CI only |
+| `:telemetry` 1.4.x only via the lock | `telemetry-versions` matrix adds `1.4.0` | job replayed locally in a scratch copy (pin, delete lock, `deps.get`, `mix test --include peer`): **2 doctests, 193 tests, 0 failures, 13 excluded** |
+| No dependency advisory scan | `quality` job: `mix escript.install hex mix_audit 2.1.5` then `~/.mix/escripts/mix_audit` (no package dependency) | locally with a throwaway `MIX_HOME`: **"No vulnerabilities found."**, exit 0; this also closes the audit's "`mix deps.audit` NOT VERIFIED" |
+
+Not changed: the action **major versions**. The pinned SHAs are the latest
+v4 releases of `checkout` and `cache`, which still target Node 20 and
+produce GitHub's deprecation warning (they already run on Node 24).
+Upgrading to `checkout` v7 / `cache` v6 is a separate behaviour change and
+is listed as a follow-up.
+
+### L.3 Results
+
+| Command | Result |
+|---|---|
+| `mix clean`, `mix deps.get`, `mix compile --warnings-as-errors`, `mix format --check-formatted`, `mix deps.unlock --check-unused`, `mix docs --warnings-as-errors`, `mix hex.audit`, `mix_audit`, `mix hex.build` (Elixir 1.17.0 / OTP 26.1.2) | all exit 0; package now includes STABILITY.md |
+| `mix test --include peer --include integration --warnings-as-errors` (1.17.0 / 26.1.2) | **2 doctests, 193 tests, 0 failures** (was 183) |
+| Full suite on the other local pairs; integration tests (CLI + umbrella) repeated | Elixir 1.15.8 / OTP 26.1.2: **2 doctests, 193 tests, 0 failures**. The remaining pairs (1.17/27, 1.19/28, 1.20.1/29.0, 1.20.5/29.1) and 5 repeated integration runs on OTP 26 and 29 were **still running when this was committed**: not yet verified |
+
+### L.4 Remaining for 0.1.0
+
+1. Push the branch, open a PR, and confirm CI green, including the new
+   Elixir 1.16, `:telemetry` 1.4.0 and `mix_audit` steps, which have not run
+   yet.
+2. Validate the published rc from Hex in a fresh Phoenix app (`--strict` and
+   `--runtime --serve`).
+3. Bump the version to `0.1.0`, date the CHANGELOG entry, tag and publish
+   (maintainer).
+
+Not blocking: TS-L2, TS-L5, TS-L6, TS-L7; GitHub Actions major-version
+upgrade (Node 24 actions).

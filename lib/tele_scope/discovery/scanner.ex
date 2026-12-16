@@ -16,6 +16,9 @@ defmodule TeleScope.Discovery.Scanner do
 
   The scan never loads the scanned modules into the VM and never executes
   their code.
+
+  **Stability:** internal, not covered by Semantic Versioning; it can change
+  in any release (see the [Stability guide](STABILITY.md)).
   """
 
   alias TeleScope.Discovery.{Analyzer, Beam}
