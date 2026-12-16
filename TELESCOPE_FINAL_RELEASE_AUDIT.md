@@ -1046,23 +1046,29 @@ After these fixes: `mix format --check-formatted`, `mix docs
 full suite passes on 1.17.0/26.1.2 and 1.20.5/29.1.3. On 1.15.8/26.1.2 one
 full run had **1 failure that was not identified** (only the summary was
 captured). That run probably overlapped with leftover CPU-load processes
-from the pipeline reproduction. The next 11 consecutive runs passed. CI has
-not yet run these fixes.
+from the pipeline reproduction. The next **23 consecutive full-suite runs**
+on 1.15.8/26.1.2 passed.
+
+**CI result after the fixes:** run 10 (`b42f0e1`) passed **all 11 jobs**:
+`format, docs, package`, the fresh-Phoenix smoke test, Elixir 1.15/26,
+1.17/27, 1.18/27, 1.19/28 and 1.20/29, and `:telemetry` 1.0.0, 1.1.0, 1.2.1
+and 1.3.0. It is the first green run on the remediated code; runs 7-9
+failed for the two causes above.
 
 ### K.7 Not verified
 
-* **GitHub Actions on the remediated code** has not run yet: the PR for
-  `rc1-blocker-remediation` was not open when this was written, and the
-  follow-up commit is not pushed. Elixir 1.18 / OTP 27, `:telemetry`
-  1.0.0-1.3.0 and the edited smoke job are covered only by CI.
+* **Repeated CI runs.** One green run (run 10, `b42f0e1`) so far; the
+  TS-M5 acceptance criterion asks for 5 consecutive green runs. Elixir 1.18
+  and `:telemetry` 1.0.0-1.3.0 are verified only by that run.
 * Elixir 1.16, OTP 24/25 (TS-L8 refusal end to end), macOS and Windows.
 
 ### K.8 Remaining blockers
 
 Before `0.1.0-rc.1`:
-1. Push, open the PR and confirm the workflow green, ideally on several
-   consecutive runs (TS-M5 acceptance asks for 5).
-2. Tag `v0.1.0-rc.1` on the published commit (TS-L1).
+1. Re-run the workflow on PR #4 until 5 consecutive runs are green (1 so
+   far: run 10), or accept the single green run.
+2. Merge PR #4.
+3. Tag `v0.1.0-rc.1` on the merged commit (TS-L1) and publish.
 
 Before `0.1.0`: TS-L10 (API and JSON stability), TS-L9 (Elixir 1.16 and an
 umbrella fixture in CI, SHA-pinned actions), and validation with the
@@ -1074,12 +1080,13 @@ blocking: TS-L2, TS-L5, TS-L6, TS-L7.
 **READY WITH CONDITIONS for `0.1.0-rc.1`.** Every Medium finding (TS-M1 to
 TS-M6) is fixed, as are TS-L3, TS-L4, TS-L8 and TS-L11, each with regression
 tests that fail on the code before the fix. The remaining conditions are
-procedural: green CI on the pushed commits, and the tag. **Not ready for
+procedural: CI is green on PR #4 (run 10, all 11 jobs; more runs are
+recommended), followed by merge, tag and publish. **Not ready for
 `0.1.0`** until the API and JSON stability decision (TS-L10) and the CI
 gaps (TS-L9) are addressed.
 
 Answers to section J, as changed by the remediation:
-1. *Technically ready for Hex.pm?* Yes for the rc, after the two K.8 steps.
+1. *Technically ready for Hex.pm?* Yes for the rc, after the K.8 steps.
 2. *Reliable enough for external users?* The known wrong-verdict cases are
    fixed: failing rules, LLM token keys, flaky JSON tests, overlapping rules
    and OTP 26 concurrent captures. The stdout behaviour is documented.
