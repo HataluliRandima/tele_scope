@@ -178,8 +178,13 @@ defmodule TeleScope.Runtime.TracerTest do
   if @caps.sessions do
     test "trace sessions coexist with a legacy (dbg-style) tracer" do
       legacy = spawn(fn -> receive do: (:never -> :ok) end)
+      # trace_pattern silently matches nothing for a module that is not
+      # loaded yet: when this test ran before anything had called
+      # :telemetry, the other tool's pattern was never installed and the
+      # final assertion failed (seed-dependent; 30/30 when run alone)
+      Code.ensure_loaded!(:telemetry)
       :erlang.trace(self(), true, [:call, {:tracer, legacy}])
-      :erlang.trace_pattern({:telemetry, :execute, 3}, true, [:global])
+      assert :erlang.trace_pattern({:telemetry, :execute, 3}, true, [:global]) == 1
 
       pid = start(backend: :session)
       :telemetry.execute([:tr, :coexist], %{}, %{})
