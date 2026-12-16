@@ -1164,7 +1164,7 @@ is listed as a follow-up.
 |---|---|
 | `mix clean`, `mix deps.get`, `mix compile --warnings-as-errors`, `mix format --check-formatted`, `mix deps.unlock --check-unused`, `mix docs --warnings-as-errors`, `mix hex.audit`, `mix_audit`, `mix hex.build` (Elixir 1.17.0 / OTP 26.1.2) | all exit 0; package now includes STABILITY.md |
 | `mix test --include peer --include integration --warnings-as-errors` (1.17.0 / 26.1.2) | **2 doctests, 193 tests, 0 failures** (was 183) |
-| Full suite on the other local pairs; integration tests (CLI + umbrella) repeated | **2 doctests, 193 tests, 0 failures on each of Elixir 1.15.8/26.1.2, 1.17.0/27.0, 1.19.7/28.5, 1.20.1/29.0 and 1.20.5/29.1.3.** `test/integration/` repeated 5x with random seeds on 1.17.0/26.1.2: **5/5 passed**; the OTP 29 repetitions were still running when the 0.1.0 release commit was made |
+| Full suite on the other local pairs; integration tests (CLI + umbrella) repeated | **2 doctests, 193 tests, 0 failures on each of Elixir 1.15.8/26.1.2, 1.17.0/27.0, 1.19.7/28.5, 1.20.1/29.0 and 1.20.5/29.1.3.** `test/integration/` (CLI + umbrella) repeated 5x with random seeds: **5/5 passed on 1.17.0/26.1.2 and 5/5 on 1.20.5/29.1.3** (the OTP 29 runs finished after the 0.1.0 release commit; no failures) |
 | GitHub Actions on PR #5 (`fa84a28`) | **all 13 jobs passed**, including Elixir 1.16 / OTP 26, `:telemetry` 1.4.0, the `mix_audit` step (inside "format, docs, package") and the pinned-`phx_new` smoke test; merged as `f566879` |
 
 ### L.4 Release of 0.1.0
@@ -1187,9 +1187,9 @@ is listed as a follow-up.
   the bump: compile `--warnings-as-errors`, full suite (2 doctests, 193
   tests, 0 failures, Elixir 1.17.0 / OTP 26.1.2), format, docs, `hex.audit`
   and `hex.build` (version `0.1.0`) all pass.
-* **Remaining (maintainer):** merge the release PR; tag `v0.1.0` on the
-  merge commit (the hexdocs `source_ref` points to it); run
-  `mix hex.publish`.
+* **Release:** PR #6 merged as `8ebb800` after CI passed on all 13 jobs;
+  annotated tag `v0.1.0` points to `8ebb800`.
+* **Remaining (maintainer):** `mix hex.publish` from `main`.
 
 Not blocking: TS-L2, TS-L5, TS-L6, TS-L7; GitHub Actions major-version
 upgrade (Node 24 actions).
