@@ -1275,3 +1275,43 @@ VM-wide tracing state into later tests.
 fix. The maintainer decided not to publish 0.1.0 to Hex and to release this
 fix as **0.1.1**, the first version on Hex: `@version "0.1.1"`, CHANGELOG
 `## v0.1.1 (2026-12-16)`, and v0.1.0 marked "tagged, not published on Hex".
+
+---
+
+## N. Published package validated from Hex (2026-12-16)
+
+`tele_scope` **0.1.1** was published to Hex by the maintainer (inserted
+2026-12-16T11:28:41Z), from tag `v0.1.1` (`110acbc`). The validation below
+used the package exactly as users get it.
+
+**Integrity.**
+* hex.pm: version 0.1.1 (the only release, latest stable), licence MIT,
+  one requirement `telemetry ~> 1.0`, not retired, docs published.
+* The tarball downloaded from `repo.hex.pm` has SHA-256
+  `a7fd67c8776187d460cfbcf1fc77bb510935c4c5cd3e8d39a40d394012a2a93b`,
+  identical to the checksum hex.pm reports for 0.1.1.
+* All 39 files in the package (`lib/`, `mix.exs`, `.formatter.exs`, `LICENSE`
+  and the Markdown guides) are byte-identical to tag `v0.1.1`; the package
+  contains no other files.
+
+**Fresh Phoenix app installing from Hex** (`mix phx.new --database sqlite3`,
+generator 1.8.16, Elixir 1.17.0 / OTP 26.1.2), with
+`{:tele_scope, "~> 0.1", only: [:dev, :test], runtime: false}`: `mix
+deps.get` resolved `tele_scope 0.1.1` from Hex, with `telemetry 1.4.3`.
+
+| Check | Result |
+|---|---|
+| `mix telemetry.check --strict` (clean `_build`) | exit 0; 86 events from 927 modules (31 analysed); 0 errors, 0 warnings, 34 info |
+| `mix telemetry.check --strict --format json --output check.json` | exit 0; valid JSON, `schema_version` 1, `generator` "tele_scope 0.1.1" |
+| JSON on stdout after `mix deps.compile tele_scope` | valid JSON |
+| `mix telemetry.check --runtime --serve --duration 20000 --strict`, 6 live HTTP requests (all 200) | exit 0; 0 errors, 0 warnings, 105 info; no limitations |
+| `mix telemetry.explore --runtime --serve --duration 15000`, 5 live requests | observed `phoenix.endpoint.init` (1), `phoenix.endpoint.start` / `stop` (6 / 6), `phoenix.router_dispatch.stop` (6), `bandit.request.stop` (5), `ecto.repo.init` (1), `hex_app.repo.query` (12); 22 of 86 events observed |
+
+**Docs.** https://tele-scope.hexdocs.pm/ serves the 0.1.1 documentation; its
+"View source" links point to `blob/v0.1.1/...` on GitHub, so the tag link
+(TS-L1) works.
+
+**Status.** 0.1.1 is released and verified from Hex. Open, non-blocking
+items: TS-L2, TS-L5, TS-L6, TS-L7, the rare R2 burst overshoot on OTP 29
+(section M), and the GitHub Actions major-version upgrade (Node 20
+deprecation warnings).
