@@ -58,7 +58,7 @@ defmodule TeleScope.Integration.CLITest do
     %{dir: dir}
   end
 
-  defp create_fixture(name) do
+  defp create_fixture(name, mix_exs \\ @mix_exs, lib \\ @lib) do
     dir =
       Path.join([
         System.tmp_dir!(),
@@ -72,10 +72,10 @@ defmodule TeleScope.Integration.CLITest do
 
     File.write!(
       Path.join(dir, "mix.exs"),
-      String.replace(@mix_exs, "TELE_SCOPE_PATH", inspect(@root))
+      String.replace(mix_exs, "TELE_SCOPE_PATH", inspect(@root))
     )
 
-    File.write!(Path.join([dir, "lib", "cli_fixture.ex"]), @lib)
+    File.write!(Path.join([dir, "lib", "cli_fixture.ex"]), lib)
     File.cp!(Path.join(@root, "mix.lock"), Path.join(dir, "mix.lock"))
     File.cp_r!(Path.join([@root, "deps", "telemetry"]), Path.join([dir, "deps", "telemetry"]))
     dir
@@ -210,6 +210,45 @@ defmodule TeleScope.Integration.CLITest do
     settle_deps(dir)
     {out, 1} = mix(dir, ["telemetry.check", "--strict", "--format", "json"])
     assert %{"status" => "failed"} = JSONDecoder.decode!(out)
+  end
+
+  # final release audit TS-L4: an application that fails to boot under
+  # --runtime made the task exit 1, the status reserved for failing
+  # diagnostics
+  test "--runtime: an application that fails to start exits with status 2" do
+    mix_exs =
+      String.replace(
+        @mix_exs,
+        "def application, do: [extra_applications: [:logger]]",
+        "def application, do: [extra_applications: [:logger], mod: {CliFixture.App, []}]"
+      )
+
+    lib =
+      @lib <>
+        """
+        defmodule CliFixture.App do
+          use Application
+          def start(_type, _args), do: raise("boom at boot")
+        end
+        """
+
+    dir = create_fixture("cli_boot", mix_exs, lib)
+    on_exit(fn -> File.rm_rf!(dir) end)
+    assert {_, 0} = mix(dir, ["compile"])
+
+    {out, status} =
+      System.cmd(
+        System.find_executable("mix"),
+        ["telemetry.check", "--runtime", "--duration", "300"],
+        cd: dir,
+        stderr_to_stdout: true,
+        env: [{"MIX_ENV", "dev"}, {"MIX_BUILD_ROOT", nil}, {"MIX_BUILD_PATH", nil}]
+      )
+
+    assert status == 2, out
+    assert out =~ "telemetry.check: the application could not be started for the runtime capture"
+    assert out =~ "boom at boot"
+    refute out =~ "Result:"
   end
 
   test "invalid usage exits with status 2", %{dir: dir} do

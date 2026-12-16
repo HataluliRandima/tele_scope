@@ -7,12 +7,15 @@ defmodule TeleScope.Mix.Helpers do
   # Exit codes (documented in both tasks):
   #   0 - success (telemetry.check: no failing diagnostics)
   #   1 - telemetry.check found failing diagnostics
-  #   2 - invalid usage, or TeleScope could not run (e.g. capture refused)
+  #   2 - invalid usage, or TeleScope could not run (capture refused, the
+  #       application failed to start under --runtime, unsupported OTP)
 
   @usage_exit 2
 
   @doc "Parses argv strictly; any problem is a usage error (exit 2)."
   def parse!(task, argv, switches) do
+    check_otp!(task)
+
     case OptionParser.parse(argv, strict: switches) do
       {opts, [], []} ->
         validate_common!(task, opts)
@@ -38,6 +41,23 @@ defmodule TeleScope.Mix.Helpers do
 
     for flag <- [:duration, :serve, :trace], Keyword.has_key?(opts, flag), !opts[:runtime] do
       note(opts, "#{task}: --#{flag} has no effect without --runtime")
+    end
+
+    :ok
+  end
+
+  @doc """
+  Exits with status 2 on an Erlang/OTP release below the supported minimum
+  (final release audit TS-L8: OTP 24/25 were installable but never tested).
+  """
+  def check_otp!(task, release \\ System.otp_release()) do
+    unless TeleScope.Runtime.Capture.otp_supported?(release) do
+      Mix.shell().error(
+        "#{task}: TeleScope requires Erlang/OTP #{TeleScope.Runtime.Capture.min_otp()} or later; " <>
+          "this VM runs OTP #{release}"
+      )
+
+      exit({:shutdown, @usage_exit})
     end
 
     :ok
@@ -99,10 +119,34 @@ defmodule TeleScope.Mix.Helpers do
     # not listen and no request events can be observed
     if opts[:serve], do: Application.put_env(:phoenix, :serve_endpoints, true, persistent: true)
 
-    with_quiet_shell(json_to_stdout?(opts), fn -> Mix.Task.run("app.start") end)
+    # A failure to boot the application is not a diagnostic result: exit 2,
+    # never 1, which means "failing diagnostics" (final audit TS-L4)
+    case start_app(opts) do
+      :ok ->
+        :ok
+
+      {:error, message} ->
+        _ = TeleScope.Runtime.Capture.stop(pid)
+
+        Mix.shell().error(
+          "#{task}: the application could not be started for the runtime capture:\n#{message}"
+        )
+
+        exit({:shutdown, @usage_exit})
+    end
+
     result = TeleScope.Runtime.Capture.await(pid)
     GenServer.stop(pid)
     TeleScope.Catalog.add_capture(catalog, result)
+  end
+
+  defp start_app(opts) do
+    with_quiet_shell(json_to_stdout?(opts), fn -> Mix.Task.run("app.start") end)
+    :ok
+  rescue
+    e -> {:error, Exception.message(e)}
+  catch
+    :exit, reason -> {:error, Exception.format_exit(reason)}
   end
 
   defp with_quiet_shell(false, fun), do: fun.()

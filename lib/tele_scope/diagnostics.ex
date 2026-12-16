@@ -175,7 +175,7 @@ defmodule TeleScope.Diagnostics do
       severities: [:info],
       evidence: :runtime,
       description:
-        "The tracer could not start or stopped early, or the observer crashed or hit a limit. Runtime results (observed events, shapes, counts) are incomplete. Limitation, not a project defect."
+        "The tracer could not start or stopped early, the observer crashed or hit a limit, or handler invocation counting was unavailable. Runtime results (observed events, shapes, counts) are incomplete. Limitation, not a project defect."
     },
     %{
       code: "TS012",
@@ -806,7 +806,24 @@ defmodule TeleScope.Diagnostics do
           []
       end
 
-    trace_diags ++ obs_diags
+    invocation_diags =
+      case Map.get(rt, :invocation_tracking_error) do
+        nil ->
+          []
+
+        reason ->
+          [
+            limitation(
+              :capture_limited,
+              "Handler invocation counting was unavailable (#{format_invocation_reason(reason)}); handler invocation counts are unknown for this capture and TS004 cannot be checked",
+              suggestion:
+                "On OTP 26 only one TeleScope capture can count handler invocations at a time; stop the other capture, or use OTP 27+ where captures are isolated.",
+              detail: %{component: :handler_tracking, reason: inspect(reason)}
+            )
+          ]
+      end
+
+    trace_diags ++ obs_diags ++ invocation_diags
   end
 
   defp capture_limits(_), do: []
@@ -815,6 +832,11 @@ defmodule TeleScope.Diagnostics do
     do: "another TeleScope tracer (#{inspect(pid)}) is already running on this VM"
 
   defp format_reason(reason), do: inspect(reason)
+
+  defp format_invocation_reason({:already_tracking, pid}),
+    do: "another TeleScope capture (#{inspect(pid)}) is counting handler invocations on this VM"
+
+  defp format_invocation_reason(reason), do: inspect(reason)
 
   defp trace_error_suggestion({:already_tracing, _}),
     do:

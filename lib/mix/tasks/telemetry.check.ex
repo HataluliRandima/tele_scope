@@ -34,7 +34,9 @@ defmodule Mix.Tasks.Telemetry.Check do
     * `--output PATH` - write the result to a file.
     * `--verbose` - also print informational diagnostics.
     * `--runtime` - start the application and capture runtime telemetry.
-    * `--duration MS` - capture window with `--runtime` (default 5000).
+    * `--duration MS` - capture window with `--runtime` (default 5000). At
+      most 600000 (10 minutes) while tracing; longer windows need
+      `--no-trace`.
     * `--serve` - with `--runtime`, start Phoenix endpoints (like `phx.server`).
     * `--no-trace` - with `--runtime`, observe known events only (no
       dynamic name discovery).
@@ -43,7 +45,9 @@ defmodule Mix.Tasks.Telemetry.Check do
 
     * `0` - the check passed
     * `1` - failing diagnostics were found (errors; warnings too with `--strict`)
-    * `2` - invalid usage, or the runtime capture could not start
+    * `2` - invalid usage, Erlang/OTP older than 26, or `--runtime` could
+      not run (the capture could not start, or the application failed to
+      boot)
 
   A compilation failure of the project exits non-zero as reported by
   `mix compile`.

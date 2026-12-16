@@ -37,12 +37,16 @@ defmodule Mix.Tasks.Telemetry.Explore do
     * `--metrics` - include `Telemetry.Metrics` suggestions.
     * `--verbose` - call sites, rules, shapes, handlers and all diagnostics.
     * `--runtime`, `--duration MS`, `--serve`, `--no-trace` - see above.
+      `--duration` defaults to 5000 and is at most 600000 (10 minutes)
+      while tracing; longer windows need `--no-trace`.
 
   ## Exit status
 
     * `0` - report produced (diagnostics never fail this task; use
       `mix telemetry.check` in CI)
-    * `2` - invalid usage, or the runtime capture could not start
+    * `2` - invalid usage, Erlang/OTP older than 26, or `--runtime` could
+      not run (the capture could not start, or the application failed to
+      boot)
   """
   use Mix.Task
 

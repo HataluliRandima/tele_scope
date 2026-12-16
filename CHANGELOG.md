@@ -130,6 +130,21 @@ development.
 - When several call-site rules watched the same MFA, only the last one was
   called. Every rule is now called, in the order given, and a failing rule
   does not stop the others (TS-L11).
+- OTP 26: a second concurrent capture reset the first capture's
+  `call_count` counters (a false `TS004` warning under `--strict`) and
+  removed them when it stopped (counts lost). Invocation counting on OTP 26
+  is now exclusive: a capture started while another one counts reports its
+  invocation counts as unknown (never 0) with a `TS011` limitation (TS-M2).
+- A capture longer than the tracer's 10-minute maximum failed with a raw
+  `{:duration_too_long, ...}` tuple; `TeleScope.CaptureError` now explains
+  the limit and the alternatives (`trace: false` / `--no-trace`,
+  `tracer: [allow_long: true]`), and both tasks document it (TS-L3).
+- An application that failed to boot under `--runtime` made the task exit
+  `1`, the status for failing diagnostics; it now exits `2` with the reason
+  (TS-L4).
+- Erlang/OTP 26+ is now enforced: the mix tasks exit `2` and runtime capture
+  returns `{:error, {:unsupported_otp, release, 26}}` on older releases,
+  which were installable but never tested (TS-L8).
 
 ### CI
 - Installs Hex and rebar3 explicitly, runs the integration tests, fails on

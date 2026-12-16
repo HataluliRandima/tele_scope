@@ -26,9 +26,28 @@ defmodule TeleScope.Runtime.Capture do
     tracer: []
   ]
 
+  # Runtime capture relies on OTP 26+ tracing features and was never tested
+  # on older releases (final release audit TS-L8).
+  @min_otp 26
+
   def start(opts) do
-    opts = Keyword.put_new(opts, :owner, self())
-    GenServer.start(__MODULE__, opts)
+    if otp_supported?() do
+      opts = Keyword.put_new(opts, :owner, self())
+      GenServer.start(__MODULE__, opts)
+    else
+      {:error, {:unsupported_otp, System.otp_release(), @min_otp}}
+    end
+  end
+
+  @doc false
+  def min_otp, do: @min_otp
+
+  @doc false
+  def otp_supported?(release \\ System.otp_release()) do
+    case Integer.parse(to_string(release)) do
+      {major, _} -> major >= @min_otp
+      :error -> false
+    end
   end
 
   @doc "Blocks until the capture finishes (or is stopped) and returns the result."
@@ -227,6 +246,9 @@ defmodule TeleScope.Runtime.Capture do
       handlers_after: handlers_after,
       invocations: invocations,
       invocation_tracking_started_at: if(state.tracker, do: state.tracker.tracked_at, else: %{}),
+      # OTP 26: another capture held the exclusive call_count lock, so
+      # invocation counts are unknown for this capture (TS-M2)
+      invocation_tracking_error: state.tracker && state.tracker[:unavailable],
       shared_handler_functions: Handlers.shared_functions(handlers_after)
     }
 

@@ -87,8 +87,9 @@ end
 mix deps.get
 ```
 
-Requirements: Elixir 1.15+, Erlang/OTP 26+, `:telemetry` 1.x (handler
-failure detection needs 1.1+). Static discovery needs debug info, which
+Requirements: Elixir 1.15+, Erlang/OTP 26+ (the mix tasks and runtime
+capture refuse older releases with a clear message), `:telemetry` 1.x
+(handler failure detection needs 1.1+). Static discovery needs debug info, which
 Mix includes by default in `dev` and `test` builds; scan `_build`, not a
 stripped release.
 
@@ -160,7 +161,7 @@ mix telemetry.check --runtime --duration 5000 --strict
 |---|---|
 | `0` | The check passed |
 | `1` | Failing diagnostics were found: errors, plus warnings with `--strict` |
-| `2` | Invalid usage, or the runtime capture could not start |
+| `2` | Invalid usage, Erlang/OTP older than 26, or `--runtime` could not run (the capture could not start, or the application failed to boot) |
 
 A compilation failure of your project exits non-zero, as reported by
 `mix compile`. Strict mode never fails on *limitations*: things TeleScope
@@ -292,10 +293,11 @@ important limitations:
   OTP 26-29; p99 up to ~4 us). The tracer alone adds 0.3-1.0 us to *every*
   telemetry call in the VM, including events nobody observes
   ([BENCHMARKS.md](BENCHMARKS.md)). That is why it is opt-in and time-boxed.
-* **On OTP 26 only one TeleScope tracer can run per VM**, and tracing can
-  interfere with other tracing tools (dbg, recon). OTP 27+ isolates them.
-  If the tracer cannot start, the capture continues without it and says so
-  (TS011).
+* **On OTP 26 only one TeleScope capture can trace and count handler
+  invocations per VM**, and tracing can interfere with other tracing tools
+  (dbg, recon). OTP 27+ isolates them. A second capture continues without
+  the tracer and without invocation counts (reported as unknown, never 0)
+  and says so (TS011).
 * **Handler invocation counts are per function**, not per handler id.
 * **Multi-node**: a capture covers one node.
 * **Shapes are one level deep**: nested maps are `map`, lists are `list`.

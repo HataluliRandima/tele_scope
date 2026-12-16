@@ -259,6 +259,10 @@ are incomplete:
   missed;
 * the observer hit `:max_events` (events were counted but their shapes not
   recorded) or crashed.
+* handler invocation counting was unavailable: on OTP 26 only one TeleScope
+  capture can count handler invocations at a time (the counters are
+  VM-global). The second capture reports invocation counts as unknown, never
+  as 0, so `TS004` cannot produce a false warning.
 
 ## TS012 Part of the build could not be scanned
 

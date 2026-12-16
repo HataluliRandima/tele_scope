@@ -9,8 +9,8 @@
 | **Scope** | All of `lib/`, tests, CI, packaging, documentation; fixture projects; benchmarks |
 | **Method** | Every result below was produced by a command run during this audit, unless it is marked **NOT VERIFIED** or **from CI**. Implementation code was not modified. Nothing was published, tagged or pushed. |
 
-> **Remediation update (2026-12-16).** TS-M1, TS-M3, TS-M4, TS-M5 and TS-M6
-> were fixed in the working tree (not committed, not pushed). See
+> **Remediation update (2026-12-16).** TS-M1 to TS-M6, TS-L3, TS-L4, TS-L8
+> and TS-L11 were fixed on branch `rc1-blocker-remediation`. See
 > **section K** for files changed, tests added, commands run and results,
 > and the updated recommendation. Sections A-J below are the original
 > audit of `ce02708` and are kept unchanged except where marked.
@@ -668,9 +668,9 @@ measurement (15 us -> 4,538 us with 200 handlers).
 TS-M2 (OTP 26 only) may ship in rc.1 **if documented** in LIMITATIONS
 ("on OTP 26 do not run two captures at once; invocation counts can be wrong").
 
-> **Update 2026-12-16:** items 1-5 are done (section K). Item 6 and the
-> TS-M2 decision remain, together with a green CI run on the remediated
-> commit (section K.6).
+> **Update 2026-12-16:** items 1-5 and TS-M2 are done (section K). Item 6
+> remains, together with a green CI run on the remediated commits (section
+> K.8).
 
 ### Before promoting to `0.1.0`
 
@@ -769,10 +769,12 @@ TS-M2 (OTP 26 only) may ship in rc.1 **if documented** in LIMITATIONS
 
 ## K. Remediation (2026-12-16)
 
-Scope, as requested: TS-M1, TS-M3, TS-M6, TS-M5, TS-M4. TS-M2 and the Low
-findings were deliberately not addressed. No dependency, version or public
-function signature was changed. Nothing was committed, tagged, pushed or
-published.
+Scope of the first round, as requested: TS-M1, TS-M3, TS-M6, TS-M5, TS-M4
+(K.1-K.5). TS-L11 was fixed in a follow-up commit; TS-M2, TS-L3, TS-L4 and
+TS-L8 in a second follow-up (K.6). No dependency, version or public
+function signature was changed. The work is committed on branch
+`rc1-blocker-remediation` (the maintainer asked for commits and pushes); nothing
+was tagged or published.
 
 ### K.1 Fixed issues
 
@@ -951,49 +953,108 @@ OTP 26.1.2 and 1.20.5 / OTP 29.1.3; `mix compile --warnings-as-errors`,
 `mix format --check-formatted` and `mix docs --warnings-as-errors` pass.
 The other three local pairs were not re-run for this follow-up.
 
-### K.6 Not verified
+### K.6 Follow-up fixes: TS-M2, TS-L3, TS-L4, TS-L8 (2026-12-16)
 
-* **GitHub Actions on the remediated code.** Nothing was pushed, so CI has
-  not run these changes, including the edited CI workflow. Elixir 1.18 /
-  OTP 27 and `:telemetry` 1.0.0-1.3.0 are covered only by CI and were
-  therefore not verified for these changes.
-* Elixir 1.16, macOS and Windows: still untested.
-* The CI smoke-job change (`mix deps.compile`) was not executed (no
-  `phx_new` run in this remediation).
+Done after the first remediation commits (`84d8c53`, `ef91204`), on the same
+branch.
 
-### K.7 Remaining blockers
+**TS-M2 - OTP 26 concurrent captures corrupted invocation counts (FIXED).**
+* Fix (`lib/tele_scope/runtime/handlers.ex`): on the legacy backend,
+  invocation tracking is exclusive. The tracker's janitor process is
+  registered as `TeleScope.Runtime.Handlers.LegacyLock`. A tracker started
+  while the lock is held is returned *unavailable*
+  (`tracker.unavailable == {:already_tracking, pid}`, otherwise `nil`): it
+  never touches the VM-global `call_count` patterns, `track_more/2` is a
+  no-op, and `invocation_counts/1` returns `%{}`, so its handlers'
+  invocations are `nil` (unknown) and `TS004` is not evaluated for them.
+  `stop_tracking/1` waits for the janitor to exit, so the lock is free when
+  it returns. The capture result carries `invocation_tracking_error`, the
+  catalog keeps it in `runtime`, and diagnostics emit a `TS011` limitation
+  (`detail.component: :handler_tracking`). OTP 27+ (sessions) is unchanged.
+* API: `Handlers.track/1` still returns a tracker map; the `:unavailable`
+  key is new. The TS011 definition text and DIAGNOSTICS.md now mention the
+  case.
+* Test: `capture_lifecycle_test.exs` "a second concurrent capture never
+  corrupts the first capture's invocation counts". It reproduces audit probe
+  R1b: capture A counts exactly 115, with no TS004. On OTP 26, B reports
+  `nil` with a TS011 limitation and no TS004; on OTP 27+, B counts exactly
+  10. A capture started after A counts again. Against the previous code on
+  OTP 26 it fails with `left: nil, right: 115`. `handlers_test.exs` also
+  asserts the lock is released after the owner is killed.
+
+**TS-L3 - Raw tuple for durations above 10 minutes (FIXED).**
+`CaptureError.describe/1` explains the limit and the alternatives
+(`trace: false` / `--no-trace`, `tracer: [allow_long: true]`); both tasks
+document the 600000 ms cap. Test: "a duration above the tracer maximum is
+explained, and allowed without tracing" (fails against the previous code).
+
+**TS-L4 - Boot failure under `--runtime` exited 1 (FIXED).**
+`TeleScope.Mix.Helpers` runs `app.start` through `start_app/1` (rescue plus
+`catch :exit`). On failure it stops the capture, prints "the application
+could not be started for the runtime capture:" with the reason, and exits 2.
+README, LIMITATIONS and both tasks' "Exit status" were updated. Test:
+`cli_test.exs` "--runtime: an application that fails to start exits with
+status 2" (a fixture whose `start/2` raises; fails against the previous
+code).
+
+**TS-L8 - OTP 26+ not enforced (FIXED).** `Capture.otp_supported?/1`
+(minimum 26) is used by `Capture.start/1`, which returns
+`{:error, {:unsupported_otp, release, 26}}` (explained by `CaptureError`),
+and by `Helpers.check_otp!/2`, which runs before argument parsing in both
+tasks and exits 2. `TeleScope.scan/1` itself is not restricted. Tests: three
+in `telemetry_tasks_test.exs` (refusal of 24 and 25 with the exact message;
+26-29 and the running VM accepted; the capture minimum and error message).
+**Not verified end to end on OTP 24/25** (not installed); the decision
+function and messages are unit-tested.
+
+**Results after the follow-up** (Elixir 1.17.0 / OTP 26.1.2): `mix clean`,
+`mix deps.get`, `mix compile --warnings-as-errors`, `mix format
+--check-formatted`, `mix docs --warnings-as-errors`, `mix hex.audit` and
+`mix hex.build` all exit 0; full suite **2 doctests, 183 tests, 0
+failures**. Full suite with `--include peer --include integration
+--warnings-as-errors` on Elixir 1.15.8/OTP 26.1.2, 1.17.0/27.0, 1.19.7/28.5,
+1.20.1/29.0 and 1.20.5/29.1.3: compile clean and **2 doctests, 183 tests,
+0 failures on each**. `cli_test.exs` (now 9 tests) repeated **10x** with
+random seeds: **10/10 on OTP 26.1.2 and 10/10 on OTP 29.1.3**.
+
+### K.7 Not verified
+
+* **GitHub Actions on the remediated code** has not run yet: the PR for
+  `rc1-blocker-remediation` was not open when this was written, and the
+  follow-up commit is not pushed. Elixir 1.18 / OTP 27, `:telemetry`
+  1.0.0-1.3.0 and the edited smoke job are covered only by CI.
+* Elixir 1.16, OTP 24/25 (TS-L8 refusal end to end), macOS and Windows.
+
+### K.8 Remaining blockers
 
 Before `0.1.0-rc.1`:
-1. Commit the remediation, push, and confirm the workflow green, ideally on
-   several consecutive runs (TS-M5 acceptance asks for 5).
-2. Decide TS-M2: fix it, or document it in LIMITATIONS ("on OTP 26, do not
-   run two captures in one VM; invocation counts can be wrong and TS004 can
-   warn falsely"). It was excluded from this task, so it is neither fixed nor
-   documented.
-3. Tag `v0.1.0-rc.1` on the published commit (TS-L1).
+1. Push, open the PR and confirm the workflow green, ideally on several
+   consecutive runs (TS-M5 acceptance asks for 5).
+2. Tag `v0.1.0-rc.1` on the published commit (TS-L1).
 
-Before `0.1.0`: unchanged from section H (TS-M2, TS-L10 API/JSON stability,
-TS-L9 Elixir 1.16 and umbrella in CI, validation with the published package).
+Before `0.1.0`: TS-L10 (API and JSON stability), TS-L9 (Elixir 1.16 and an
+umbrella fixture in CI, SHA-pinned actions), and validation with the
+published package in a fresh Phoenix app. Remaining Low findings, not
+blocking: TS-L2, TS-L5, TS-L6, TS-L7.
 
-### K.8 Updated recommendation
+### K.9 Updated recommendation
 
-**READY WITH CONDITIONS for `0.1.0-rc.1`.** All five remediation-scope
-blockers are fixed, with regression tests that fail on the original code.
-The suite is deterministic across 40 isolated CLI runs on OTP 26 and 29, and
-every release command passes locally. The remaining conditions are
-procedural or a maintainer decision: green CI on the pushed commit, a
-TS-M2 decision, and the tag. **Not ready for `0.1.0`** for the reasons in
-section H.
+**READY WITH CONDITIONS for `0.1.0-rc.1`.** Every Medium finding (TS-M1 to
+TS-M6) is fixed, as are TS-L3, TS-L4, TS-L8 and TS-L11, each with regression
+tests that fail on the code before the fix. The remaining conditions are
+procedural: green CI on the pushed commits, and the tag. **Not ready for
+`0.1.0`** until the API and JSON stability decision (TS-L10) and the CI
+gaps (TS-L9) are addressed.
 
 Answers to section J, as changed by the remediation:
-1. *Technically ready for Hex.pm?* Yes for the rc, after the three K.7 steps.
-2. *Reliable enough for external users?* The three wrong-verdict cases are
-   gone (failing rules, LLM token keys, flaky JSON tests), the stdout
-   behaviour is documented, and TS-L11 is fixed. TS-M2 (OTP 26, concurrent
-   captures) remains.
-3. *Public APIs stable?* Unchanged: fine for an rc, undecided for 0.1.0. No
-   public signature changed; the new `{:rule_failed, rule, message}` error
-   reason is additive.
+1. *Technically ready for Hex.pm?* Yes for the rc, after the two K.8 steps.
+2. *Reliable enough for external users?* The known wrong-verdict cases are
+   fixed: failing rules, LLM token keys, flaky JSON tests, overlapping rules
+   and OTP 26 concurrent captures. The stdout behaviour is documented.
+3. *Public APIs stable?* Fine for an rc, undecided for 0.1.0. No public
+   signature changed. The additions are a `{:rule_failed, rule, message}`
+   error reason, the tracker's `:unavailable` key, `invocation_tracking_error`
+   in capture results, and `{:unsupported_otp, ...}` / exit 2 on OTP < 26.
 4. *Critical security concerns?* None (section E unchanged).
-5. *Tasks before rc.1:* K.7.
-6. *Tasks before 0.1.0:* section H "Before promoting to 0.1.0".
+5. *Tasks before rc.1:* K.8.
+6. *Tasks before 0.1.0:* K.8 "Before `0.1.0`".

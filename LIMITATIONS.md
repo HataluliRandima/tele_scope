@@ -135,7 +135,10 @@ fundamental to the approach and should stay documented after the MVP.
   their counts start then.
 * Handlers attached and detached between two refreshes are not seen.
 * Invocation counting uses `call_count` tracing. On OTP 26 it is global per
-  function and would conflict with another tool counting the same function.
+  function, so only one TeleScope capture counts at a time: a second
+  concurrent capture gets no invocation counts (unknown, never 0, so no
+  false `TS004`) and a `TS011` limitation. Another tool counting the same
+  function with `call_count` would still conflict.
 
 ## Catalog, diagnostics and metrics
 
@@ -173,9 +176,11 @@ fundamental to the approach and should stay documented after the MVP.
   application's own logs also go to stdout. Use `--output FILE` for
   machine-readable output; it always contains only the JSON document.
   Otherwise run `mix deps.compile` first.
-* `mix telemetry.check` exits `2` for invalid usage and when the capture
-  cannot start; a compilation failure of the project exits non-zero as
-  reported by `mix compile`.
+* Both tasks exit `2` for invalid usage, on Erlang/OTP older than 26, when
+  the capture cannot start, and when the application fails to boot under
+  `--runtime`; a compilation failure of the project exits non-zero as
+  reported by `mix compile`. The tracer accepts at most 10 minutes
+  (`--duration 600000`); longer windows need `--no-trace`.
 
 ## Trust boundaries
 
