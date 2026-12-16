@@ -50,11 +50,27 @@ defmodule TeleScope.PipelineTest do
     on_exit(fn -> Enum.each(["pipe-order", "pipe-never", "pipe-typo"], &:telemetry.detach/1) end)
   end
 
+  defp wait_until(fun, attempts \\ 500) do
+    cond do
+      fun.() -> :ok
+      attempts == 0 -> flunk("condition not met within 5 s")
+      true -> Process.sleep(10) && wait_until(fun, attempts - 1)
+    end
+  end
+
   test "full pipeline", %{static: static} do
     {:ok, pid} = TeleScope.start_capture(static, duration: 5_000)
     Pipe.Handlers.attach()
-    # handlers attached after start are picked up by the periodic refresh
-    Process.sleep(400)
+    # Handlers attached after start are picked up by the capture's periodic
+    # refresh (every 250 ms). Wait until counting has started for all three
+    # instead of sleeping a fixed time: a fixed 400 ms sleep lost the race on
+    # loaded CI runners (run 8, Elixir 1.15 / OTP 26; reproduced locally in
+    # 4 of 15 runs under CPU load) and the handler counted fewer than 5 calls.
+    wait_until(fn ->
+      tracked = :sys.get_state(pid).tracker.mfas
+      Enum.all?([:h, :h2, :h3], &({Pipe.Handlers, &1, 4} in tracked))
+    end)
+
     for i <- 1..5, do: Pipe.App.literal(i)
     dyn = Enum.random([:one, :two])
     Pipe.App.dynamic(dyn)

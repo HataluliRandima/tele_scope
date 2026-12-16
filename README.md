@@ -185,8 +185,9 @@ dependency can run, Mix compiles stale dependencies, TeleScope included, and
 prints that output to stdout. TeleScope cannot suppress it. This happens on
 a cold build (a fresh CI checkout or an empty `_build` cache), after a
 dependency update, and, for a `path:` dependency, after any compilation of
-your project. If you need JSON on stdout, run
-`mix deps.compile` first. With `--runtime`, always use `--output`, because
+your project. If you need JSON on stdout, run `mix deps.compile` first; with
+TeleScope as a `path:` dependency, run `mix deps.compile tele_scope` last,
+immediately before the task. With `--runtime`, always use `--output`, because
 your application's own logs also go to stdout.
 
 ### Example diagnostic

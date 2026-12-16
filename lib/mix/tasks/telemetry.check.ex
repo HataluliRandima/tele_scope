@@ -30,7 +30,8 @@ defmodule Mix.Tasks.Telemetry.Check do
       compilation of stale dependencies (cold builds, dependency updates,
       `path:` dependencies after a project compile) to stdout *before* this
       task runs, so stdout is only pure JSON once dependencies are compiled
-      (`mix deps.compile`).
+      (`mix deps.compile`; for a `path:` dependency on TeleScope, run
+      `mix deps.compile tele_scope` last).
     * `--output PATH` - write the result to a file.
     * `--verbose` - also print informational diagnostics.
     * `--runtime` - start the application and capture runtime telemetry.

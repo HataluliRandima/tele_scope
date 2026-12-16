@@ -1017,6 +1017,38 @@ failures**. Full suite with `--include peer --include integration
 0 failures on each**. `cli_test.exs` (now 9 tests) repeated **10x** with
 random seeds: **10/10 on OTP 26.1.2 and 10/10 on OTP 29.1.3**.
 
+### K.6b CI on PR #4 and fixes (2026-12-16)
+
+GitHub Actions on PR #4: run 7 (`84d8c53`) and run 8 (`ef91204`) failed;
+run 9 (`27e19ea`) passed every job except one, including Elixir 1.18 / OTP 27,
+`:telemetry` 1.0.0-1.3.0 and Elixir 1.15 / OTP 26. Two causes:
+
+* **Smoke job, "JSON on stdout" step (runs 7-9).** The `mix deps.compile`
+  added in K.1 did not settle TeleScope as a path dependency. Reproduced
+  locally with a fresh `mix phx.new` app: after a full `mix deps.compile`,
+  the next task still printed `==> tele_scope` / `Generated tele_scope app`
+  before the JSON. The parent's `compile.lock` did not move, so the exact
+  Mix trigger was not identified. Running `mix deps.compile tele_scope`
+  last, right before the task, settles it. The step now does that, and the
+  README, LIMITATIONS and task docs give the same advice for path
+  dependencies. The full smoke-step sequence from a clean `_build` passes
+  locally (Elixir 1.17.0 / OTP 27.0).
+* **`pipeline_test.exs` "full pipeline" (run 8, Elixir 1.15 / OTP 26).** A
+  test race that predates the remediation: handlers attached after the
+  capture starts are picked up by a 250 ms refresh, and the test slept a
+  fixed 400 ms before emitting. Reproduced locally under CPU load (12 busy
+  loops): 4 of 15 runs failed at `invocations: 5`. The test now waits until
+  the capture counts all three handlers (same assertions). After the fix:
+  25 of 25 under the same load.
+
+After these fixes: `mix format --check-formatted`, `mix docs
+--warnings-as-errors` and `mix compile --warnings-as-errors` pass, and the
+full suite passes on 1.17.0/26.1.2 and 1.20.5/29.1.3. On 1.15.8/26.1.2 one
+full run had **1 failure that was not identified** (only the summary was
+captured). That run probably overlapped with leftover CPU-load processes
+from the pipeline reproduction. The next 11 consecutive runs passed. CI has
+not yet run these fixes.
+
 ### K.7 Not verified
 
 * **GitHub Actions on the remediated code** has not run yet: the PR for
