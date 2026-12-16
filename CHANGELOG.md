@@ -1,81 +1,13 @@
 # Changelog
 
-## Unreleased
-
-Production-readiness pass: stable diagnostic codes, a CI-grade
-`mix telemetry.check`, more reliable runtime capture, and end-to-end CLI
-tests.
-
-### Added
-- Stable diagnostic codes `TS001`-`TS013`, documented in DIAGNOSTICS.md and
-  available from `TeleScope.Diagnostics.definitions/0`. Every diagnostic now
-  has `code`, `title`, `suggestion`, `locations` and `limitation` in
-  addition to `check`, `severity`, `event`, `message` and `detail`.
-- `TeleScope.Diagnostics.evaluate/2`: pass/fail verdict with strict mode.
-- `mix telemetry.check --format json` and `--output`.
-- Exit status `2` for invalid usage (unknown options, bad values, positional
-  arguments) and when a runtime capture cannot start, distinct from `1`
-  (failing diagnostics).
-- New diagnostics: `TS012 scan_error` (missing ebin directories, unreadable
-  or unanalysable modules and failing rules were collected but never
-  reported) and `TS013 runtime_only_event` (events that fired but that
-  static discovery did not predict, linked to the matching partial
-  pattern).
-- `TS003` suggests the observed measurement closest to the one a metric
-  reads (`:duration_ms` -> `:duration`).
-- `TeleScope.CaptureError` with actionable messages.
-- `--app` also filters the JSON report of `mix telemetry.explore`.
-- CONTRIBUTING.md; end-to-end CLI tests against a generated project
-  (`mix test --include integration`); tests for capture lifecycle,
-  concurrent captures, duplicate handler registration, reporters and
-  every diagnostic.
-
-### Changed
-- `mix telemetry.check` prints one block per diagnostic (code, event,
-  problem, location, suggestion) and a result line, instead of one line
-  per diagnostic followed by `** (Mix) telemetry.check failed`.
-- "Did you mean" hints moved from `message` to `suggestion`.
-- Limitations never fail `--strict` and are always shown: `no_debug_info`
-  is a warning only for the project's own modules (info for dependencies),
-  and `capture_limited` is info.
-- With `--format json` and no `--output`, compilation output is suppressed
-  and progress messages go to stderr, so stdout is valid JSON.
-- If the VM refuses the tracer (e.g. a second capture on OTP 26), the
-  capture continues with the observer only and reports `TS011`, instead of
-  failing. Invalid tracer options still fail the start.
-- Scan results are ordered deterministically: repeated runs produce
-  identical reports and diagnostics.
-- `--duration`, `--serve` and `--no-trace` without `--runtime` print a note
-  instead of being silently ignored.
-
-### Fixed
-- `TS004 inactive_handler` could warn about a handler picked up
-  mid-capture for an event that fired before counting started (for
-  example startup events under `--runtime`). It is now a warning only when
-  the event fired after counting for the handler began.
-- `TeleScope.capture/2` and the mix tasks crashed with a `MatchError` when
-  a capture could not start; `stop_capture/2` exited the caller when the
-  capture had already stopped.
-- A tracer crash during a capture was reported as `{:error, :not_running}`
-  instead of the crash reason.
-- A discovery rule that `throw`s or `exit`s (instead of raising) broke the
-  scan.
-- `TeleScope.report/2` crashed with a `CaseClauseError` on an unknown
-  format; it now raises an `ArgumentError` that names the valid formats.
-
-### CI
-- Installs Hex and rebar3 explicitly, runs the integration tests, fails on
-  test compile warnings, checks for unused locked dependencies and retired
-  packages, lists the Hex package contents, and verifies that
-  `mix telemetry.check --format json` on stdout parses in a fresh Phoenix
-  app.
-- `test/audit/repro.exs` (a script) is excluded from test discovery, so
-  newer Elixir versions do not warn about it under `--warnings-as-errors`.
-
 ## v0.1.0-rc.1 (unreleased)
 
-First release candidate, following the engineering spike and the pre-release
-audit (PRE_RELEASE_AUDIT.md).
+First release candidate, following the engineering spike, real-app
+validation (VALIDATION.md), the pre-release audit (PRE_RELEASE_AUDIT.md), a
+production-readiness pass and the final release audit
+(TELESCOPE_FINAL_RELEASE_AUDIT.md). Nothing has been published before this
+version; the "Fixed" sections record defects found and fixed during
+development.
 
 ### Added
 - Static discovery from compiled BEAM files: literal, partial and dynamic
@@ -87,6 +19,55 @@ audit (PRE_RELEASE_AUDIT.md).
 - Diagnostics, metric suggestions, console and JSON reports.
 - `mix telemetry.explore` (`--runtime`, `--serve`, `--app`, `--metrics`,
   `--format json`) and `mix telemetry.check` (`--strict`).
+- Stable diagnostic codes `TS001`-`TS013`, documented in DIAGNOSTICS.md and
+  available from `TeleScope.Diagnostics.definitions/0`. Every diagnostic
+  has `code`, `title`, `suggestion`, `locations` and `limitation` in
+  addition to `check`, `severity`, `event`, `message` and `detail`.
+- `TeleScope.Diagnostics.evaluate/2`: pass/fail verdict with strict mode.
+- `mix telemetry.check --format json` and `--output`.
+- Exit status `2` for invalid usage (unknown options, bad values, positional
+  arguments) and when a runtime capture cannot start, distinct from `1`
+  (failing diagnostics).
+- Diagnostics `TS012 scan_error` (missing ebin directories, unreadable or
+  unanalysable modules, failing rules) and `TS013 runtime_only_event`
+  (events that fired but that static discovery did not predict, linked to
+  the matching partial pattern).
+- `TS003` suggests the observed measurement closest to the one a metric
+  reads (`:duration_ms` -> `:duration`).
+- `TeleScope.CaptureError` with actionable messages.
+- `--app` also filters the JSON report of `mix telemetry.explore`.
+- CONTRIBUTING.md; end-to-end CLI tests against a generated project
+  (`mix test --include integration`), including a cold-build test; tests
+  for capture lifecycle, concurrent captures, duplicate handler
+  registration, reporters and every diagnostic.
+
+### Changed
+- `mix telemetry.check` prints one block per diagnostic (code, event,
+  problem, location, suggestion) and a result line, instead of one line
+  per diagnostic followed by `** (Mix) telemetry.check failed`.
+- "Did you mean" hints moved from `message` to `suggestion`.
+- Limitations never fail `--strict` and are always shown: `no_debug_info`
+  is a warning only for the project's own modules (info for dependencies),
+  and `capture_limited` is info.
+- With `--format json` and no `--output`, the project is compiled with a
+  quiet shell and progress messages go to stderr. Output that Mix prints
+  while compiling stale dependencies *before* the task starts (cold builds,
+  dependency updates, `path:` dependencies) still goes to stdout; use
+  `--output FILE` for machine-readable output (README, LIMITATIONS).
+- If the VM refuses the tracer (e.g. a second capture on OTP 26), the
+  capture continues with the observer only and reports `TS011`, instead of
+  failing. Invalid tracer options still fail the start.
+- Scan results are ordered deterministically: repeated runs produce
+  identical reports and diagnostics.
+- `--duration`, `--serve` and `--no-trace` without `--runtime` print a note
+  instead of being silently ignored.
+- `TS005 sensitive_key`: `token`, `auth`, `cookie` and `pwd` are flagged
+  only as the last word of a key (`access_token`, `basic_auth`), the plural
+  `tokens` is no longer flagged. `prompt_tokens`, `total_tokens`,
+  `token_count`, `auth_method`, `cookie_count` and similar keys no longer
+  fail `--strict` (final audit TS-M3).
+- A call-site rule (`on_call/3`) that raises is now reported as `TS012`
+  instead of being ignored silently (final audit TS-M1).
 
 ### Fixed during real-app validation (VALIDATION.md)
 - Telemetry.Metrics `measurement:` was ignored and a function in any option
@@ -102,7 +83,7 @@ audit (PRE_RELEASE_AUDIT.md).
 - Literal defaults of `Map.get/3`, `Keyword.get/3`, `Application.get_env/3`
   (and Erlang equivalents) are evaluated as possible event names (V5).
 
-### Fixed during the pre-release audit
+### Fixed during the pre-release audit (PRE_RELEASE_AUDIT.md)
 - Tracer: a burst of one new hot event could queue ~240k messages and trip
   the breaker. Suppression is now installed asynchronously, a trace-control
   word gate stops unknown-name messages under pressure, and the message path
@@ -116,3 +97,60 @@ audit (PRE_RELEASE_AUDIT.md).
 - Static: name construction with many alternatives grew exponentially (R7).
 - Diagnostics: sensitive-key detection matched substrings (`author_id`,
   `passenger_count`), failing `--strict` CI on innocent keys.
+
+### Fixed during the production-readiness pass
+- `TS004 inactive_handler` could warn about a handler picked up
+  mid-capture for an event that fired before counting started (for
+  example startup events under `--runtime`). It is now a warning only when
+  the event fired after counting for the handler began.
+- `TeleScope.capture/2` and the mix tasks crashed with a `MatchError` when
+  a capture could not start; `stop_capture/2` exited the caller when the
+  capture had already stopped.
+- A tracer crash during a capture was reported as `{:error, :not_running}`
+  instead of the crash reason.
+- A configuration rule (`config_events/1`) that `throw`s or `exit`s
+  (instead of raising) broke the scan. (Call-site rules were not covered
+  by this fix; see below.)
+- `TeleScope.report/2` crashed with a `CaseClauseError` on an unknown
+  format; it now raises an `ArgumentError` that names the valid formats.
+
+### Fixed during the final release audit (TELESCOPE_FINAL_RELEASE_AUDIT.md)
+- A call-site rule whose `on_call/3` throws or exits crashed the scan and
+  the process that started it; one that raised was ignored without a
+  diagnostic. Both, and an invalid return value, are now isolated per call
+  site and reported as a `TS012` limitation naming the rule; all other
+  results are kept. Per-module analysis failures of any kind (raise, throw,
+  exit) are isolated as well (TS-M1).
+- `TS005` false positives on LLM usage counters and descriptors (TS-M3).
+- The CLI integration tests failed depending on test order: a `path:`
+  dependency inherits the project's `_build/ENV/.mix/compile.lock`, so after
+  any compilation Mix regenerated TeleScope's `.app` on the next invocation
+  and printed that to stdout before the JSON. The fixture now compiles its
+  dependencies before asserting on stdout (TS-M5).
+- When several call-site rules watched the same MFA, only the last one was
+  called. Every rule is now called, in the order given, and a failing rule
+  does not stop the others (TS-L11).
+- OTP 26: a second concurrent capture reset the first capture's
+  `call_count` counters (a false `TS004` warning under `--strict`) and
+  removed them when it stopped (counts lost). Invocation counting on OTP 26
+  is now exclusive: a capture started while another one counts reports its
+  invocation counts as unknown (never 0) with a `TS011` limitation (TS-M2).
+- A capture longer than the tracer's 10-minute maximum failed with a raw
+  `{:duration_too_long, ...}` tuple; `TeleScope.CaptureError` now explains
+  the limit and the alternatives (`trace: false` / `--no-trace`,
+  `tracer: [allow_long: true]`), and both tasks document it (TS-L3).
+- An application that failed to boot under `--runtime` made the task exit
+  `1`, the status for failing diagnostics; it now exits `2` with the reason
+  (TS-L4).
+- Erlang/OTP 26+ is now enforced: the mix tasks exit `2` and runtime capture
+  returns `{:error, {:unsupported_otp, release, 26}}` on older releases,
+  which were installable but never tested (TS-L8).
+
+### CI
+- Installs Hex and rebar3 explicitly, runs the integration tests, fails on
+  test compile warnings, checks for unused locked dependencies and retired
+  packages, lists the Hex package contents, and verifies that
+  `mix telemetry.check --format json` on stdout parses in a fresh Phoenix
+  app (with dependencies already compiled).
+- `test/audit/repro.exs` (a script) is excluded from test discovery, so
+  newer Elixir versions do not warn about it under `--warnings-as-errors`.

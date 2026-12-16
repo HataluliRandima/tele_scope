@@ -1,20 +1,26 @@
 # TeleScope compatibility review
 
 Part of the pre-release audit ([PRE_RELEASE_AUDIT.md](PRE_RELEASE_AUDIT.md)).
-"Tested" means the full suite was executed on that combination during the
-audit; raw outputs: `experiments/results/test_matrix_*.txt`.
+Section 1 was updated with the results of the final release audit
+([TELESCOPE_FINAL_RELEASE_AUDIT.md](TELESCOPE_FINAL_RELEASE_AUDIT.md),
+section D). "Tested" means the full suite
+(`mix test --include peer --include integration --warnings-as-errors`) was
+executed on that combination; "CI" means the GitHub Actions workflow ran it.
 
 ## 1. Elixir / Erlang/OTP
 
-| Elixir | OTP | Tracing backend | Result |
-|---|---|---|---|
-| 1.15.8 | 26.1.2 | legacy (`erlang:trace/3`) | 98 tests + 2 doctests pass |
-| 1.17.0 | 26.1.2 | legacy | 98 + 2 pass |
-| 1.17.0 | 27.0 | trace sessions | 98 + 2 pass |
-| 1.20.1 | 29.0 | trace sessions | 98 + 2 pass |
-| 1.16, 1.18, 1.19 | any | - | **not tested** (not installed) |
-| any | 28 | - | **not tested** (not installed) |
-| any | 24, 25 | - | **not tested**; see minimum OTP below |
+| Elixir | OTP | Tracing backend | Local (final audit) | CI |
+|---|---|---|---|---|
+| 1.15.8 | 26.1.2 | legacy (`erlang:trace/3`) | full suite passes | 1.15 / 26 |
+| 1.17.0 | 26.1.2 | legacy | full suite passes | - |
+| 1.17.0 | 27.0 | trace sessions | full suite passes | 1.17 / 27 |
+| 1.18 | 27 | trace sessions | not installed | 1.18 / 27 |
+| 1.19.7 | 28.5 | trace sessions | full suite passes | 1.19 / 28 |
+| 1.20.1 | 29.0 | trace sessions | full suite passes | 1.20 / 29 |
+| 1.20.5 | 29.1.3 | trace sessions | full suite passes | - |
+| 1.16 | any | - | **not tested** | **not tested** |
+| any other pairing | - | - | **not tested** | **not tested** |
+| any | 24, 25 | - | **not tested**; see minimum OTP below | - |
 
 **Declared requirement:** `elixir: "~> 1.15"` (mix.exs).
 **Recommended supported OTP:** 26+ (tested). Nothing found in the code
@@ -56,11 +62,11 @@ advertised.
 
 | Version | Result | Notes |
 |---|---|---|
-| 1.0.0 | 98 + 2 pass, **1 skipped** | no `[:telemetry, :handler, :failure]` event before 1.1: handler-failure detection unavailable; no `execute_lazy` |
+| 1.0.0 | pass (pre-release audit, locally; CI on every run), **1 skipped** | no `[:telemetry, :handler, :failure]` event before 1.1: handler-failure detection unavailable; no `execute_lazy` |
 | 1.1.0 | pass | |
 | 1.2.1 | pass | |
 | 1.3.0 | pass | |
-| 1.4.3 | pass | `execute_lazy/2,3` and `persist/0` exist |
+| 1.4.3 | pass (lock version; every local and CI run) | `execute_lazy/2,3` and `persist/0` exist |
 
 Dependency requirement `~> 1.0` is kept; the 1.1+ requirement for failure
 detection is documented in README and LIMITATIONS.
@@ -69,9 +75,11 @@ Internals relied upon (verified in telemetry source and by tests):
 `list_handlers([])` returns every handler; `span/3`, `execute/2` and
 `execute_lazy/2` reach `execute/3` / `execute_lazy/3`, which are the traced
 functions; handler records (with config) are copied out of ETS on every
-execute (why the observer passes a small key as config). Not verified:
-behaviour after `:telemetry.persist/0` (works functionally by design; each
-attach/detach then rewrites a persistent term).
+execute (why the observer passes a small key as config).
+`:telemetry.persist/0`: verified functionally in the final audit (a capture
+after `persist/0` observed every expected event; no automated test). Each
+attach/detach then rewrites a persistent term (one `attach` took 4.5 ms
+with 200 handlers, vs 15 us before `persist/0`).
 
 ## 3. Libraries covered by discovery (spike app, verified)
 

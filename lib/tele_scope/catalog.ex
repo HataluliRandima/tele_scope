@@ -256,6 +256,7 @@ defmodule TeleScope.Catalog do
       duration_ms: capture.duration_ms,
       trace: capture.trace && Map.drop(capture.trace, [:names]),
       trace_error: Map.get(capture, :trace_error),
+      invocation_tracking_error: Map.get(capture, :invocation_tracking_error),
       observer:
         Map.take(capture.observations, [
           :status,

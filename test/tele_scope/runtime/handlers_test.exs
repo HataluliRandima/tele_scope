@@ -79,6 +79,8 @@ defmodule TeleScope.Runtime.HandlersTest do
     case tracker.backend do
       :legacy ->
         assert {:call_count, false} = :erlang.trace_info({H, :handle, 4}, :call_count)
+        # the exclusive OTP 26 lock is released with the janitor (TS-M2)
+        refute Process.whereis(TeleScope.Runtime.Handlers.LegacyLock)
 
       :session ->
         refute Enum.any?(:trace.session_info(:all), &match?({:tele_scope_handlers, _}, &1))

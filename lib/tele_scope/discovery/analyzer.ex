@@ -55,7 +55,10 @@ defmodule TeleScope.Discovery.Analyzer do
     * `:rules` - list of rule modules with `watched_calls/0` + `on_call/3`
 
   Returns `%{sites: [CallSite.t()], templates: %{mfa => [template]}}` where
-  `templates` are the wrapper templates *defined by this module*.
+  `templates` are the wrapper templates *defined by this module*. A rule
+  whose `on_call/3` raises, throws, exits or returns an invalid result is
+  reported as a site of kind `:rule_error` (`via: {:rule, rule}`,
+  `extra.error`); `TeleScope.Discovery.Scanner` moves these into its errors.
   """
   def analyze(module, forms, opts \\ []) do
     app = Keyword.get(opts, :app)
@@ -111,13 +114,20 @@ defmodule TeleScope.Discovery.Analyzer do
     {fun_map, file_map}
   end
 
+  # %{mfa => [rule]}: several rules may watch the same call, and every one
+  # of them is called, in the order given (final audit TS-L11: a map of
+  # mfa => rule silently kept only the last rule).
   defp rule_index(rules) do
-    for rule <- rules,
-        Code.ensure_loaded?(rule),
-        function_exported?(rule, :watched_calls, 0),
-        mfa <- rule.watched_calls(),
-        into: %{},
-        do: {mfa, rule}
+    pairs =
+      for rule <- rules,
+          Code.ensure_loaded?(rule),
+          function_exported?(rule, :watched_calls, 0),
+          mfa <- Enum.uniq(rule.watched_calls()),
+          do: {mfa, rule}
+
+    pairs
+    |> Enum.uniq()
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
   # ---- traversal -----------------------------------------------------------
@@ -419,7 +429,7 @@ defmodule TeleScope.Discovery.Analyzer do
 
   defp maybe_rule(mfa, args, anno, ctx, acc) do
     case Map.fetch(ctx.watched, mfa) do
-      {:ok, rule} ->
+      {:ok, rules} ->
         rule_ctx = %{
           module: ctx.module,
           app: ctx.app,
@@ -427,13 +437,16 @@ defmodule TeleScope.Discovery.Analyzer do
           literal: &Eval.literal/1
         }
 
-        results =
-          try do
-            rule.on_call(mfa, args, rule_ctx)
-          rescue
-            _ -> []
-          end
+        Enum.reduce(rules, acc, &apply_rule(&1, mfa, args, anno, ctx, rule_ctx, &2))
 
+      :error ->
+        acc
+    end
+  end
+
+  defp apply_rule(rule, mfa, args, anno, ctx, rule_ctx, acc) do
+    case call_rule(rule, mfa, args, rule_ctx) do
+      {:ok, results} ->
         Enum.reduce(results, acc, fn {kind, patterns, extra}, acc ->
           site = %{
             base_site(kind, anno, ctx)
@@ -445,10 +458,40 @@ defmodule TeleScope.Discovery.Analyzer do
           if site.patterns == [], do: acc, else: add_site(site, acc)
         end)
 
-      :error ->
-        acc
+      # A failing rule must never abort the analysis of the module (or the
+      # scan), nor stop other rules watching the same call: the failure is
+      # recorded as a :rule_error site, which the scanner turns into a TS012
+      # limitation naming the rule.
+      {:error, message} ->
+        site = %{
+          base_site(:rule_error, anno, ctx)
+          | via: {:rule, rule},
+            extra: %{rule_call: mfa, error: message}
+        }
+
+        add_site(site, acc)
     end
   end
+
+  # Rules are third-party code: raise, throw and exit are all isolated, and
+  # the result shape is checked before it is used.
+  defp call_rule(rule, mfa, args, rule_ctx) do
+    results = rule.on_call(mfa, args, rule_ctx)
+
+    if is_list(results) and Enum.all?(results, &valid_rule_result?/1),
+      do: {:ok, results},
+      else: {:error, "on_call/3 returned an invalid result: #{inspect(results, limit: 5)}"}
+  rescue
+    e -> {:error, Exception.message(e)}
+  catch
+    kind, reason -> {:error, Exception.format_banner(kind, reason)}
+  end
+
+  defp valid_rule_result?({kind, patterns, extra})
+       when is_atom(kind) and is_list(patterns) and is_map(extra),
+       do: true
+
+  defp valid_rule_result?(_), do: false
 
   # ---- helpers -------------------------------------------------------------
 

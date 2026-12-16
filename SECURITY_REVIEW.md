@@ -1,5 +1,10 @@
 # TeleScope security and privacy review
 
+> **Historical document.** Written for the first pre-release audit (2026-11); its conclusions were re-checked, with measurements (atom creation, scanned code never executed), in section E of the final audit. The current release status, verified
+> results and open issues are in
+> [TELESCOPE_FINAL_RELEASE_AUDIT.md](TELESCOPE_FINAL_RELEASE_AUDIT.md)
+> (final release audit, 2026-12-14, and its remediation).
+
 Part of the pre-release audit ([PRE_RELEASE_AUDIT.md](PRE_RELEASE_AUDIT.md)).
 Every statement marked **verified** was checked by an executed test or
 reproduction; references point to the tests.

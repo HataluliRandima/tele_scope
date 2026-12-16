@@ -175,7 +175,7 @@ defmodule TeleScope.Diagnostics do
       severities: [:info],
       evidence: :runtime,
       description:
-        "The tracer could not start or stopped early, or the observer crashed or hit a limit. Runtime results (observed events, shapes, counts) are incomplete. Limitation, not a project defect."
+        "The tracer could not start or stopped early, the observer crashed or hit a limit, or handler invocation counting was unavailable. Runtime results (observed events, shapes, counts) are incomplete. Limitation, not a project defect."
     },
     %{
       code: "TS012",
@@ -213,9 +213,17 @@ defmodule TeleScope.Diagnostics do
   # substrings: substring matching flagged :author_id, :passenger_count,
   # :compass_heading, :bypass_cache, :tokenizer_ms and :classname (audit),
   # which made `mix telemetry.check --strict` fail on innocent keys.
-  @sensitive_segments ~w(password passwd pwd passphrase secret secrets token tokens
-                         authorization auth cookie cookies credential credentials
-                         ssn cvv cvc apikey privatekey)
+  #
+  # Unambiguous words are sensitive anywhere in the key.
+  @sensitive_segments ~w(password passwd passphrase secret secrets authorization
+                         credential credentials ssn cvv cvc apikey privatekey)
+  # Ambiguous words are sensitive only as the *last* segment, where the key
+  # names the value itself (`access_token`, `basic_auth`, `session_cookie`),
+  # not when they qualify another word (`token_count`, `auth_method`,
+  # `cookie_count`). The plural `tokens` is not listed: in telemetry it is a
+  # count (`prompt_tokens`, `total_tokens`), not a credential (final audit
+  # TS-M3).
+  @sensitive_final_segments ~w(token auth cookie cookies pwd)
   @sensitive_pairs [
     ~w(api key),
     ~w(private key),
@@ -236,6 +244,7 @@ defmodule TeleScope.Diagnostics do
       |> String.split(~r/[_\-.]+/, trim: true)
 
     Enum.any?(segments, &(&1 in @sensitive_segments)) or
+      List.last(segments) in @sensitive_final_segments or
       Enum.any?(Enum.chunk_every(segments, 2, 1, :discard), &(&1 in @sensitive_pairs))
   end
 
@@ -797,7 +806,24 @@ defmodule TeleScope.Diagnostics do
           []
       end
 
-    trace_diags ++ obs_diags
+    invocation_diags =
+      case Map.get(rt, :invocation_tracking_error) do
+        nil ->
+          []
+
+        reason ->
+          [
+            limitation(
+              :capture_limited,
+              "Handler invocation counting was unavailable (#{format_invocation_reason(reason)}); handler invocation counts are unknown for this capture and TS004 cannot be checked",
+              suggestion:
+                "On OTP 26 only one TeleScope capture can count handler invocations at a time; stop the other capture, or use OTP 27+ where captures are isolated.",
+              detail: %{component: :handler_tracking, reason: inspect(reason)}
+            )
+          ]
+      end
+
+    trace_diags ++ obs_diags ++ invocation_diags
   end
 
   defp capture_limits(_), do: []
@@ -806,6 +832,11 @@ defmodule TeleScope.Diagnostics do
     do: "another TeleScope tracer (#{inspect(pid)}) is already running on this VM"
 
   defp format_reason(reason), do: inspect(reason)
+
+  defp format_invocation_reason({:already_tracking, pid}),
+    do: "another TeleScope capture (#{inspect(pid)}) is counting handler invocations on this VM"
+
+  defp format_invocation_reason(reason), do: inspect(reason)
 
   defp trace_error_suggestion({:already_tracing, _}),
     do:
@@ -818,6 +849,7 @@ defmodule TeleScope.Diagnostics do
   defp scan_errors(catalog) do
     errors = ((catalog.static || %{})[:errors] || []) |> Enum.sort_by(&inspect/1)
     {missing, errors} = Enum.split_with(errors, &(&1[:reason] == :missing_directory))
+    {rule_failures, errors} = Enum.split_with(errors, &match?({:rule_failed, _, _}, &1[:reason]))
 
     {analysis, unreadable} =
       Enum.split_with(errors, &match?({:analysis_failed, _}, &1[:reason]))
@@ -870,7 +902,27 @@ defmodule TeleScope.Diagnostics do
         )
       end
 
-    missing_diags ++ Enum.reject([unreadable_diag, analysis_diag], &is_nil/1) ++ rule_diags
+    # call-site rules (on_call/3) that raised, threw, exited or returned an
+    # invalid result: one diagnostic per rule
+    call_rule_diags =
+      rule_failures
+      |> Enum.group_by(fn %{reason: {:rule_failed, rule, _}} -> rule end)
+      |> Enum.sort_by(fn {rule, _} -> inspect(rule) end)
+      |> Enum.map(fn {rule, failures} ->
+        modules = failures |> Enum.map(& &1.module) |> Enum.uniq() |> Enum.sort()
+        errors = failures |> Enum.map(fn %{reason: {_, _, err}} -> err end) |> Enum.uniq()
+
+        limitation(
+          :scan_error,
+          "Discovery rule #{inspect(rule)} failed on call sites in #{length(modules)} module(s) (#{list_preview(modules)}): #{hd(errors)}",
+          suggestion:
+            "Events this rule derives from those call sites are missing; all other results are unaffected. Report the failure to the rule's author.",
+          detail: %{rule: rule, modules: modules, errors: errors}
+        )
+      end)
+
+    missing_diags ++
+      Enum.reject([unreadable_diag, analysis_diag], &is_nil/1) ++ rule_diags ++ call_rule_diags
   end
 
   defp error_subject(%{path: path}), do: Path.basename(path)

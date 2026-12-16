@@ -170,10 +170,16 @@ jobs:
           mix telemetry.explore --format json --output telescope.json
           python3 -c "import json; d = json.load(open('telescope.json')); assert d['schema_version'] == 1 and d['events'], 'no events'; print(len(d['events']), 'events')"
 
-      # stdout must contain only the JSON document (compile output is suppressed)
+      # stdout must contain only the JSON document (the project's compile
+      # output is suppressed). Mix prints dependency compilation to stdout
+      # before any task runs, and TeleScope is a path dependency here, which
+      # Mix recompiles after other compilations. As README advises for path
+      # dependencies, TeleScope is compiled last, right before the task (the
+      # other dependencies were compiled by the steps above).
       - name: mix telemetry.check --format json on stdout
         working-directory: smoke_app
         run: |
+          mix deps.compile tele_scope
           touch lib/smoke_app.ex
           mix telemetry.check --strict --format json > check.json
           python3 -c "import json; d = json.load(open('check.json')); assert d['status'] == 'passed' and d['exit_code'] == 0, d['counts']; print(d['counts'])"

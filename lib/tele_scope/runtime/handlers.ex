@@ -21,6 +21,10 @@ defmodule TeleScope.Runtime.Handlers do
 
   @compile {:no_warn_undefined, :trace}
 
+  # OTP 26: call_count patterns are VM-global, so invocation tracking is
+  # exclusive. The tracker's janitor holds this registered name.
+  @legacy_lock TeleScope.Runtime.Handlers.LegacyLock
+
   alias TeleScope.Runtime.Shape
 
   @doc "All handlers except TeleScope's own, normalized."
@@ -66,29 +70,50 @@ defmodule TeleScope.Runtime.Handlers do
   that must be passed to `invocation_counts/1` and `stop_tracking/1`.
 
   Uses an isolated trace session on OTP 27+, global call_count on OTP 26.
+
+  On OTP 26 only one tracker can count at a time: `call_count` patterns are
+  VM-global, so a second tracker would reset the first one's counters and
+  remove them when it stops (final release audit TS-M2). A tracker started
+  while another one is active is returned *unavailable*:
+  `tracker.unavailable` is `{:already_tracking, pid}`, it never touches the
+  patterns, and `invocation_counts/1` returns `%{}` for it (counts unknown,
+  never 0). For an active tracker `tracker.unavailable` is `nil`.
   """
   def track(handlers) do
     backend = TeleScope.Runtime.Tracer.capabilities().default_backend
+    tracker = %{backend: backend, session: nil, mfas: [], tracked_at: %{}, janitor: nil}
 
-    session =
-      case backend do
-        :session -> :trace.session_create(:tele_scope_handlers, self(), [])
-        :legacy -> nil
-      end
+    case backend do
+      :session ->
+        session = :trace.session_create(:tele_scope_handlers, self(), [])
+        track_more(%{tracker | session: session} |> Map.put(:unavailable, nil), handlers)
 
-    # OTP 26 call_count patterns are VM-global and survive the owner; a
-    # janitor removes them if the owner is killed. (Sessions are destroyed
-    # automatically with their owner.)
-    janitor =
-      if backend == :legacy do
-        owner = self()
-        spawn(fn -> legacy_janitor(Process.monitor(owner), []) end)
-      end
+      :legacy ->
+        case start_legacy_janitor(self()) do
+          {:ok, janitor} ->
+            track_more(%{tracker | janitor: janitor} |> Map.put(:unavailable, nil), handlers)
 
-    track_more(
-      %{backend: backend, session: session, mfas: [], tracked_at: %{}, janitor: janitor},
-      handlers
-    )
+          {:error, reason} ->
+            Map.put(tracker, :unavailable, reason)
+        end
+    end
+  end
+
+  # OTP 26 call_count patterns are VM-global and survive the owner; the
+  # janitor removes them if the owner is killed, and holds the exclusive
+  # lock for as long as the tracker exists. (Sessions are destroyed
+  # automatically with their owner.)
+  defp start_legacy_janitor(owner) do
+    janitor = spawn(fn -> legacy_janitor(Process.monitor(owner), []) end)
+
+    try do
+      Process.register(janitor, @legacy_lock)
+      {:ok, janitor}
+    rescue
+      ArgumentError ->
+        Process.exit(janitor, :kill)
+        {:error, {:already_tracking, Process.whereis(@legacy_lock)}}
+    end
   end
 
   defp legacy_janitor(ref, mfas) do
@@ -110,6 +135,8 @@ defmodule TeleScope.Runtime.Handlers do
   the capture begins before the application boots). Counts for such handlers
   start when they are first seen.
   """
+  def track_more(%{unavailable: reason} = tracker, _handlers) when reason != nil, do: tracker
+
   def track_more(tracker, handlers) do
     new =
       handlers
@@ -173,7 +200,21 @@ defmodule TeleScope.Runtime.Handlers do
 
   def stop_tracking(%{backend: :legacy, mfas: mfas} = tracker) do
     for mfa <- mfas, do: :erlang.trace_pattern(mfa, false, [:local, :call_count])
-    if tracker[:janitor], do: send(tracker.janitor, :done)
+    if tracker[:janitor], do: release_janitor(tracker.janitor)
     :ok
+  end
+
+  # wait for the janitor to exit, so the exclusive lock is free as soon as
+  # stop_tracking/1 returns (a capture started right after must not be
+  # refused)
+  defp release_janitor(janitor) do
+    ref = Process.monitor(janitor)
+    send(janitor, :done)
+
+    receive do
+      {:DOWN, ^ref, :process, _, _} -> :ok
+    after
+      5_000 -> Process.demonitor(ref, [:flush])
+    end
   end
 end

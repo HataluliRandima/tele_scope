@@ -86,7 +86,11 @@ defmodule TeleScope.Discovery.Scanner do
     {decode_ok, decode_err} =
       forms_cache.status |> Map.values() |> Enum.split_with(&(&1 == :ok))
 
-    sites = analyses |> Map.values() |> Enum.flat_map(& &1.sites)
+    {rule_error_sites, sites} =
+      analyses
+      |> Map.values()
+      |> Enum.flat_map(& &1.sites)
+      |> Enum.split_with(&(&1.kind == :rule_error))
 
     declarations =
       for entry <- index, decl <- entry.declarations do
@@ -100,10 +104,19 @@ defmodule TeleScope.Discovery.Scanner do
     analysis_errors =
       for {mod, %{error: err}} <- analyses, do: %{module: mod, reason: {:analysis_failed, err}}
 
+    # one entry per failing (rule, module, error), not per call site
+    rule_errors =
+      rule_error_sites
+      |> Enum.map(fn %{via: {:rule, rule}, module: mod, extra: %{error: err}} ->
+        %{module: mod, reason: {:rule_failed, rule, err}}
+      end)
+      |> Enum.uniq()
+
     errors =
       missing_dirs ++
         Enum.map(index_errors, fn {:error, info} -> info end) ++
         analysis_errors ++
+        rule_errors ++
         for {mod, {:error, reason}} <- forms_cache.status,
             reason != :no_debug_info,
             do: %{module: mod, reason: reason}
@@ -251,7 +264,8 @@ defmodule TeleScope.Discovery.Scanner do
       # task (measured: 6.4s -> see BENCHMARKS.md).
       |> Enum.map(&{&1, Map.fetch!(cache.forms, &1.module)})
       |> parallel(concurrency, fn {entry, forms} ->
-        # A bug or an unexpected form in one module must never abort the scan.
+        # A bug or an unexpected form in one module must never abort the scan,
+        # whether it raises, throws or exits.
         try do
           {entry.module,
            Analyzer.analyze(entry.module, forms,
@@ -259,10 +273,10 @@ defmodule TeleScope.Discovery.Scanner do
              external_templates: templates,
              rules: rules
            )}
-        rescue
-          e ->
+        catch
+          kind, reason ->
             {entry.module,
-             %{sites: [], templates: %{}, error: Exception.format(:error, e, __STACKTRACE__)}}
+             %{sites: [], templates: %{}, error: Exception.format(kind, reason, __STACKTRACE__)}}
         end
       end)
       |> Map.new()

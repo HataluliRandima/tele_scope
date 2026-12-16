@@ -24,12 +24,20 @@ defmodule Mix.Tasks.Telemetry.Check do
     * `--strict` - warnings fail the check too. Limitations (things
       TeleScope could not see, such as unreadable modules) never fail it.
     * `--format console|json` - output format (default `console`). JSON is
-      written to stdout (compilation output is suppressed) unless `--output`
+      written to stdout (the project's compilation output is suppressed) unless `--output`
       is given.
+      For machine-readable output use `--output`: Mix prints the
+      compilation of stale dependencies (cold builds, dependency updates,
+      `path:` dependencies after a project compile) to stdout *before* this
+      task runs, so stdout is only pure JSON once dependencies are compiled
+      (`mix deps.compile`; for a `path:` dependency on TeleScope, run
+      `mix deps.compile tele_scope` last).
     * `--output PATH` - write the result to a file.
     * `--verbose` - also print informational diagnostics.
     * `--runtime` - start the application and capture runtime telemetry.
-    * `--duration MS` - capture window with `--runtime` (default 5000).
+    * `--duration MS` - capture window with `--runtime` (default 5000). At
+      most 600000 (10 minutes) while tracing; longer windows need
+      `--no-trace`.
     * `--serve` - with `--runtime`, start Phoenix endpoints (like `phx.server`).
     * `--no-trace` - with `--runtime`, observe known events only (no
       dynamic name discovery).
@@ -38,7 +46,9 @@ defmodule Mix.Tasks.Telemetry.Check do
 
     * `0` - the check passed
     * `1` - failing diagnostics were found (errors; warnings too with `--strict`)
-    * `2` - invalid usage, or the runtime capture could not start
+    * `2` - invalid usage, Erlang/OTP older than 26, or `--runtime` could
+      not run (the capture could not start, or the application failed to
+      boot)
 
   A compilation failure of the project exits non-zero as reported by
   `mix compile`.
