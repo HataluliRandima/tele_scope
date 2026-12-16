@@ -1,14 +1,16 @@
 # TeleScope
 
+[![Hex.pm](https://img.shields.io/hexpm/v/tele_scope.svg)](https://hex.pm/packages/tele_scope)
+[![Docs](https://img.shields.io/badge/docs-hexdocs-blue.svg)](https://tele-scope.hexdocs.pm/)
+
 **Find, observe and check the `:telemetry` events of an Elixir or Erlang
 application, including those emitted by its dependencies.**
 
-> Status: `0.1.1`, the first stable release on Hex. What is covered by Semantic
-> Versioning (the CLI and its exit statuses, diagnostic codes, the
-> `TeleScope` API and the JSON schema) is defined in
-> [STABILITY.md](STABILITY.md); modules grouped as "Internals" in the docs
-> are not covered. See also the [CHANGELOG](CHANGELOG.md) and
-> [ROADMAP](ROADMAP.md).
+> Status: stable. The public interface (the CLI and its exit statuses,
+> diagnostic codes, the `TeleScope` API and the JSON schema) follows
+> Semantic Versioning, as defined in [STABILITY.md](STABILITY.md); modules
+> grouped as "Internals" in the docs are not covered. See also the
+> [CHANGELOG](CHANGELOG.md) and [ROADMAP](ROADMAP.md).
 
 ## Why
 
@@ -76,7 +78,7 @@ only, so it never ships in a release:
 ```elixir
 def deps do
   [
-    {:tele_scope, "~> 0.1", only: [:dev, :test], runtime: false}
+    {:tele_scope, "~> 0.1.1", only: [:dev, :test], runtime: false}
   ]
 end
 ```
