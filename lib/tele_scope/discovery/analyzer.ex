@@ -55,7 +55,10 @@ defmodule TeleScope.Discovery.Analyzer do
     * `:rules` - list of rule modules with `watched_calls/0` + `on_call/3`
 
   Returns `%{sites: [CallSite.t()], templates: %{mfa => [template]}}` where
-  `templates` are the wrapper templates *defined by this module*.
+  `templates` are the wrapper templates *defined by this module*. A rule
+  whose `on_call/3` raises, throws, exits or returns an invalid result is
+  reported as a site of kind `:rule_error` (`via: {:rule, rule}`,
+  `extra.error`); `TeleScope.Discovery.Scanner` moves these into its errors.
   """
   def analyze(module, forms, opts \\ []) do
     app = Keyword.get(opts, :app)
@@ -427,28 +430,56 @@ defmodule TeleScope.Discovery.Analyzer do
           literal: &Eval.literal/1
         }
 
-        results =
-          try do
-            rule.on_call(mfa, args, rule_ctx)
-          rescue
-            _ -> []
-          end
+        case call_rule(rule, mfa, args, rule_ctx) do
+          {:ok, results} ->
+            Enum.reduce(results, acc, fn {kind, patterns, extra}, acc ->
+              site = %{
+                base_site(kind, anno, ctx)
+                | patterns: Enum.reject(patterns, &EventName.parametric?/1),
+                  via: {:rule, rule},
+                  extra: Map.put(extra, :rule_call, mfa)
+              }
 
-        Enum.reduce(results, acc, fn {kind, patterns, extra}, acc ->
-          site = %{
-            base_site(kind, anno, ctx)
-            | patterns: Enum.reject(patterns, &EventName.parametric?/1),
-              via: {:rule, rule},
-              extra: Map.put(extra, :rule_call, mfa)
-          }
+              if site.patterns == [], do: acc, else: add_site(site, acc)
+            end)
 
-          if site.patterns == [], do: acc, else: add_site(site, acc)
-        end)
+          # A failing rule must never abort the analysis of the module (or the
+          # scan): the failure is recorded as a :rule_error site, which the
+          # scanner turns into a TS012 limitation naming the rule.
+          {:error, message} ->
+            site = %{
+              base_site(:rule_error, anno, ctx)
+              | via: {:rule, rule},
+                extra: %{rule_call: mfa, error: message}
+            }
+
+            add_site(site, acc)
+        end
 
       :error ->
         acc
     end
   end
+
+  # Rules are third-party code: raise, throw and exit are all isolated, and
+  # the result shape is checked before it is used.
+  defp call_rule(rule, mfa, args, rule_ctx) do
+    results = rule.on_call(mfa, args, rule_ctx)
+
+    if is_list(results) and Enum.all?(results, &valid_rule_result?/1),
+      do: {:ok, results},
+      else: {:error, "on_call/3 returned an invalid result: #{inspect(results, limit: 5)}"}
+  rescue
+    e -> {:error, Exception.message(e)}
+  catch
+    kind, reason -> {:error, Exception.format_banner(kind, reason)}
+  end
+
+  defp valid_rule_result?({kind, patterns, extra})
+       when is_atom(kind) and is_list(patterns) and is_map(extra),
+       do: true
+
+  defp valid_rule_result?(_), do: false
 
   # ---- helpers -------------------------------------------------------------
 

@@ -106,4 +106,102 @@ defmodule TeleScope.RulesTest do
     assert Catalog.get(cat, [:x, :y])
     assert [%{rule: BrokenRule, error: "rule bug"}] = cat.config_errors
   end
+
+  # TS-M1 (final release audit): only exceptions from on_call/3 were
+  # isolated; a throw or exit killed the analyzer task, Task.async_stream
+  # and the caller, and an exception was swallowed without a diagnostic.
+  describe "call-site rules that fail" do
+    defmodule RaisingCallRule do
+      def watched_calls, do: [{RuleApp.Lib, :go, 1}]
+      def on_call(_, _, _), do: raise("call rule bug")
+    end
+
+    defmodule ThrowingCallRule do
+      def watched_calls, do: [{RuleApp.Lib, :go, 1}]
+      def on_call(_, _, _), do: throw(:call_rule_bug)
+    end
+
+    defmodule ExitingCallRule do
+      def watched_calls, do: [{RuleApp.Lib, :go, 1}]
+      def on_call(_, _, _), do: exit(:call_rule_bug)
+    end
+
+    defmodule InvalidResultCallRule do
+      def watched_calls, do: [{RuleApp.Lib, :go, 1}]
+      def on_call(_, _, _), do: :not_a_list
+    end
+
+    # a healthy rule in the same scan (another call in the same module): its
+    # results must survive the failing rule
+    defmodule GoodCallRule do
+      def watched_calls, do: [{RuleApp.Lib, :ok, 0}]
+      def on_call(_, _, _), do: [{:execute, [[:rule_app, :from_good_rule]], %{}}]
+    end
+
+    setup do
+      dir = tmp_dir("failing_call_rules")
+
+      compile_elixir(
+        """
+        defmodule RuleApp.Caller do
+          def run, do: RuleApp.Lib.go(1)
+          def fine, do: RuleApp.Lib.ok()
+          def emit, do: :telemetry.execute([:rule_app, :same_module], %{}, %{})
+        end
+        defmodule RuleApp.Other do
+          def emit, do: :telemetry.execute([:rule_app, :other_module], %{}, %{})
+        end
+        """,
+        dir
+      )
+
+      %{dir: dir}
+    end
+
+    for {rule, error} <- [
+          {RaisingCallRule, "call rule bug"},
+          {ThrowingCallRule, "** (throw) :call_rule_bug"},
+          {ExitingCallRule, "** (exit) :call_rule_bug"},
+          {InvalidResultCallRule, "on_call/3 returned an invalid result: :not_a_list"}
+        ] do
+      @rule rule
+      @error error
+
+      test "#{inspect(rule)}: the scan completes, other results survive, TS012 names the rule",
+           %{dir: dir} do
+        # run in a separate, unlinked process: before the fix a throw or exit
+        # took the scanning process down
+        sup = start_supervised!(Task.Supervisor)
+
+        task =
+          Task.Supervisor.async_nolink(sup, fn ->
+            catalog([{:rule_app, dir}], rules: [@rule, GoodCallRule])
+          end)
+
+        assert {:ok, cat} = Task.yield(task, 30_000)
+
+        # the same module, another module and the healthy rule are unaffected
+        assert Catalog.get(cat, [:rule_app, :same_module])
+        assert Catalog.get(cat, [:rule_app, :other_module])
+        assert Catalog.get(cat, [:rule_app, :from_good_rule])
+
+        assert [%{reason: {:rule_failed, @rule, @error}, module: RuleApp.Caller}] =
+                 Enum.filter(cat.static.errors, &match?({:rule_failed, _, _}, &1.reason))
+
+        assert [diag] =
+                 cat
+                 |> TeleScope.Diagnostics.run()
+                 |> Enum.filter(&(&1.code == "TS012"))
+
+        assert diag.limitation and diag.severity == :info
+        assert diag.message =~ "Discovery rule #{inspect(@rule)} failed"
+        assert diag.message =~ "RuleApp.Caller"
+        assert diag.message =~ @error
+        assert diag.detail.rule == @rule
+
+        # limitations never fail a check
+        assert %{status: :passed} = TeleScope.Diagnostics.evaluate([diag], strict: true)
+      end
+    end
+  end
 end

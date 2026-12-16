@@ -62,7 +62,11 @@ Summary ranges used elsewhere in the docs:
 
 * observer: **~1.1-2.5 us** per observed event (4 keys), **~2.2-3.2 us** (30 keys);
   **~0.5-0.85 us** with `sample_rate: 0.1`;
-* tracer: **~0.35-1.5 us per telemetry call, VM-wide**, independent of payload;
+* tracer: **~0.3-1.0 us per telemetry call (median), VM-wide**, independent
+  of payload (final audit re-measurement, section 6; an earlier run on a
+  noisier host measured medians up to 1.5 us on OTP 27);
+* full capture (observer + tracer, what `--runtime` runs): **~1.2-1.9 us**
+  per observed call (4 keys), **~2.3-2.7 us** (30 keys), medians (section 6);
   the gate guard added by the audit costs nothing measurable
   (`experiments/trace_gate_cost_experiment.exs`: median -77 ns / -10 ns, within noise);
 * `call_count` tracking: ~0.03-0.16 us per handler call.
@@ -161,7 +165,7 @@ task only its own forms brought it to 0.56 s.
 | Static scan, 1,000-module app | < 2 s, < 150 MB | 0.6 s, 47 MB (840 modules) |
 | Observer, typical event (<= 10 keys) | <= 2 us/event | 1.1-1.5 us typical; one noisy run at 2.2-4.3 us |
 | Observer, large event (30 keys) | <= 4 us/event; recommend sampling above 50k events/s | 2.2-3.2 us |
-| Tracer while active | <= 1 us per telemetry call, VM-wide | 0.35-0.9 us at the minimum; medians up to 1.5 us on OTP 27 on this host: **at risk**, re-measure on bare metal |
+| Tracer while active | <= 1 us per telemetry call, VM-wide | final audit medians 0.32-1.0 us (OTP 26/27/29, small events), 0.33-0.54 us (large); met on this host except OTP 27.0 at the limit; bare metal not measured |
 | Tracer mailbox | <= 50,000 messages hard limit; gate at 1,000 | 0 in practice; <= 2.4k in synthetic bursts after the audit fix |
 | Observer memory | <= 100,000 rows | bounded by design and tests |
 | Capture duration | tracer 10 s default, 10 min max | enforced |
@@ -171,3 +175,36 @@ a full capture (observer + tracer) spends about 20-55 ms of CPU per second,
 2-5.5 % of one core (min-median range above). With `sample_rate: 0.1` and tracing off, about 4-6 ms.
 Capture is meant for dev, staging and short, sampled production sessions. It
 is not meant to run permanently.
+
+## 6. Final audit re-measurement (2026-12-14)
+
+Re-run of the unchanged `bench/runtime_overhead.exs` and
+`bench/static_scan.exs` during the final pre-release audit
+(TELESCOPE_FINAL_RELEASE_AUDIT.md, section F). Host: Intel i5-1245U,
+12 threads, 7 GB RAM, Linux 6.6 under WSL2, 12 schedulers, `:telemetry`
+1.4.3. N = 200,000 calls x 7 runs; values are **added ns per call, median**
+of the 7 run means (min in the audit report).
+
+| Configuration (single process) | OTP 26.1.2 / Elixir 1.17.0 | OTP 27.0 / Elixir 1.17.0 | OTP 29.1.3 / Elixir 1.20.5 |
+|---|---|---|---|
+| tracer, name pre-suppressed, 4 keys | +377 | +997 | +317 |
+| tracer, name pre-suppressed, 30 keys | +536 | +443 | +331 |
+| observer, 4 keys | +643 | +712 | +760 |
+| observer, 30 keys | +2,047 | +2,332 | +1,975 |
+| full capture (observer + tracer), 4 keys | +1,883 | +1,285 | +1,158 |
+| full capture (observer + tracer), 30 keys | +2,739 | +2,621 | +2,255 |
+| `call_count` invocation tracking | +51 | +100 | +25 |
+
+Concurrency (12 processes, same event, wall-clock ns per event): observer
++297 to +447, tracer +120 to +264.
+
+Distribution (20,000 batches of 100 calls, small metadata, per-call cost of
+each 100-call window), full capture, added ns: OTP 26 p50 +1,245, p90 +2,266,
+p99 +4,191; OTP 29 p50 +956, p90 +1,626, p99 +2,010.
+
+On OTP 26 the full capture costs more than observer + tracer measured
+separately (+1,883 vs +643 + +377).
+
+Static scan: spike app (840 beams, 36 apps) 132 / 156 / 253 ms
+(min / median / max), +37 MB peak; whole OTP + Elixir install (1,263 beams)
+265 / 299 / 360 ms, +12 MB.

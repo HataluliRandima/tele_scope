@@ -151,7 +151,7 @@ Runs the diagnostics and exits with a status your CI can use.
 mix telemetry.check                    # fail on errors
 mix telemetry.check --strict           # fail on errors and warnings
 mix telemetry.check --verbose          # also print informational diagnostics
-mix telemetry.check --format json      # machine-readable result on stdout
+mix telemetry.check --format json      # JSON on stdout (see the note on cold builds below)
 mix telemetry.check --format json --output telescope-check.json
 mix telemetry.check --runtime --duration 5000 --strict
 ```
@@ -170,11 +170,23 @@ In GitHub Actions:
 
 ```yaml
 - run: mix telemetry.check --strict
+# machine-readable result: always write it to a file
+- run: mix telemetry.check --strict --format json --output telescope-check.json
 ```
 
-With `--format json` and no `--output`, stdout carries only the JSON
-document; compilation and progress messages go to stderr. With `--runtime`,
-prefer `--output`, because your application's own logs also go to stdout.
+**For machine-readable output, use `--output FILE`.** The file contains only
+the JSON document in every case.
+
+JSON on stdout (`--format json` without `--output`) is clean only once your
+dependencies are compiled. TeleScope compiles your project quietly and sends
+its own progress messages to stderr, but before any Mix task from a
+dependency can run, Mix compiles stale dependencies, TeleScope included, and
+prints that output to stdout. TeleScope cannot suppress it. This happens on
+a cold build (a fresh CI checkout or an empty `_build` cache), after a
+dependency update, and, for a `path:` dependency, after any compilation of
+your project. If you need JSON on stdout, run
+`mix deps.compile` first. With `--runtime`, always use `--output`, because
+your application's own logs also go to stdout.
 
 ### Example diagnostic
 
@@ -274,8 +286,11 @@ important limitations:
   be discovered with `--runtime`.
 * **A capture is a window.** "Not observed" means not observed while
   TeleScope was watching, not that the event cannot fire.
-* **Runtime capture costs something** while it runs: about 0.4-1.5 us per
-  telemetry call for the tracer and 1-3 us per observed event
+* **Runtime capture costs something** while it runs. A full capture
+  (observer + tracer, what `--runtime` does) adds about 1.2-1.9 us per
+  telemetry call for small events and 2.3-2.7 us for large ones (medians on
+  OTP 26-29; p99 up to ~4 us). The tracer alone adds 0.3-1.0 us to *every*
+  telemetry call in the VM, including events nobody observes
   ([BENCHMARKS.md](BENCHMARKS.md)). That is why it is opt-in and time-boxed.
 * **On OTP 26 only one TeleScope tracer can run per VM**, and tracing can
   interfere with other tracing tools (dbg, recon). OTP 27+ isolates them.
@@ -319,9 +334,11 @@ Security notes and trust boundaries:
   in about 0.6 s; 66 of the 79 names that fired under load (83.5 %) were
   predicted exactly, and the rest were discovered by the tracer
   ([SPIKE_RESULTS.md](SPIKE_RESULTS.md)).
-* CI runs the test suite on Elixir 1.15 to 1.20 with OTP 26 to 29, on
-  `:telemetry` 1.0 to 1.4, and runs `mix telemetry.check --strict` on a
-  freshly generated Phoenix application.
+* CI runs the test suite on five Elixir/OTP pairs (1.15/26, 1.17/27,
+  1.18/27, 1.19/28, 1.20/29) and on `:telemetry` 1.0.0, 1.1.0, 1.2.1, 1.3.0
+  and 1.4.3, and runs `mix telemetry.check --strict` on a freshly generated
+  Phoenix application. Elixir 1.16 and other Elixir/OTP pairs are not
+  tested ([COMPATIBILITY_REVIEW.md](https://github.com/HataluliRandima/tele_scope/blob/main/COMPATIBILITY_REVIEW.md)).
 
 ## Contributing
 

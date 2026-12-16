@@ -239,5 +239,49 @@ defmodule TeleScope.AuditRegressionsTest do
             ~w(author_id passenger_count compass_heading bypass_cache tokenizer_ms classname session_count otp_app pinned)a,
           do: refute(TeleScope.Diagnostics.sensitive_key?(k), "#{k} should not be sensitive")
     end
+
+    # final release audit TS-M3: `token`/`tokens`/`auth`/`cookie` matched as
+    # any segment, so LLM usage counters and descriptors failed --strict
+    @innocent ~w(prompt_tokens completion_tokens total_tokens input_tokens output_tokens
+                 token_count tokens auth_method auth_type cookie_count cookie_name
+                 token_type token_expires_at pwd_changed_at promptTokens totalTokens
+                 tokenCount authMethod cookieCount)a
+
+    @secret ~w(token access_token refresh_token id_token csrf_token auth_token bearer_token
+               api_key password_hint client_secret authorization auth basic_auth cookie
+               session_cookie set_cookie cookies pwd db_pwd password_count secret_key_base
+               accessToken refreshToken apiKey clientSecret sessionCookie)a
+
+    test "TS-M3: counters and descriptors named after tokens, auth or cookies are not secrets" do
+      for k <- @innocent,
+          do: refute(TeleScope.Diagnostics.sensitive_key?(k), "#{k} should not be sensitive")
+    end
+
+    test "TS-M3: genuinely sensitive keys are still flagged" do
+      for k <- @secret,
+          do: assert(TeleScope.Diagnostics.sensitive_key?(k), "#{k} should be sensitive")
+    end
+
+    test "TS-M3: LLM usage measurements do not produce TS005; a real token in metadata does" do
+      event = %TeleScope.Event{
+        TeleScope.Event.new([:my_app, :llm, :request, :stop])
+        | observed: true,
+          sources: MapSet.new([:runtime_observed]),
+          measurements:
+            Map.new(
+              ~w(prompt_tokens completion_tokens total_tokens duration)a,
+              &{&1, %{seen: 1, types: %{integer: 1}, presence: 1.0}}
+            ),
+          metadata: %{
+            model: %{seen: 1, types: %{binary: 1}, presence: 1.0},
+            access_token: %{seen: 1, types: %{binary: 1}, presence: 1.0}
+          }
+      }
+
+      catalog = %TeleScope.Catalog{events: %{event.name => event}}
+      ts005 = catalog |> TeleScope.Diagnostics.run() |> Enum.filter(&(&1.code == "TS005"))
+
+      assert [%{severity: :warning, detail: %{section: :metadata, key: :access_token}}] = ts005
+    end
   end
 end

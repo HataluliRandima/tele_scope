@@ -24,8 +24,13 @@ defmodule Mix.Tasks.Telemetry.Check do
     * `--strict` - warnings fail the check too. Limitations (things
       TeleScope could not see, such as unreadable modules) never fail it.
     * `--format console|json` - output format (default `console`). JSON is
-      written to stdout (compilation output is suppressed) unless `--output`
+      written to stdout (the project's compilation output is suppressed) unless `--output`
       is given.
+      For machine-readable output use `--output`: Mix prints the
+      compilation of stale dependencies (cold builds, dependency updates,
+      `path:` dependencies after a project compile) to stdout *before* this
+      task runs, so stdout is only pure JSON once dependencies are compiled
+      (`mix deps.compile`).
     * `--output PATH` - write the result to a file.
     * `--verbose` - also print informational diagnostics.
     * `--runtime` - start the application and capture runtime telemetry.

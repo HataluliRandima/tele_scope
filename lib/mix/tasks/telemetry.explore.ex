@@ -23,9 +23,14 @@ defmodule Mix.Tasks.Telemetry.Explore do
   ## Options
 
     * `--format console|json` - output format (default `console`). JSON is
-      written to stdout (compilation output is suppressed) unless `--output`
-      is given. With `--runtime`, prefer `--output`: the application's own
+      written to stdout (the project's compilation output is suppressed) unless `--output`
+      is given. With `--runtime`, always use `--output`: the application's own
       logs also go to stdout.
+      For machine-readable output use `--output`: Mix prints the
+      compilation of stale dependencies (cold builds, dependency updates,
+      `path:` dependencies after a project compile) to stdout *before* this
+      task runs, so stdout is only pure JSON once dependencies are compiled
+      (`mix deps.compile`).
     * `--output PATH` - write the report to a file.
     * `--app APP` - only report events of these applications (repeatable);
       also narrows `--metrics`.

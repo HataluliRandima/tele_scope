@@ -66,7 +66,8 @@ fundamental to the approach and should stay documented after the MVP.
   (`0x100000`) of the VM-global *trace control word* to stop unknown-name
   messages. Names emitted *only* while the gate is closed are missed; the
   result reports `gate_closures` and `gated_ms` (typically 0-100 ms per
-  burst). Tools that rely on the trace control word themselves (rare) may
+  burst; under sustained load of ~5 M calls/s on OTP 29 the final audit
+  measured one closure of 1,024 ms). Tools that rely on the trace control word themselves (rare) may
   interact with this bit. Concurrent TeleScope tracers on OTP 27+ share it.
 * **Residual burst backlog.** Between the first message of a new hot name and
   the gate closing, messages still queue: ~12 in a warm VM, 1-27k in the
@@ -76,9 +77,10 @@ fundamental to the approach and should stay documented after the MVP.
 * **One legacy tracer at a time.** On OTP 26 a second tracer is refused with
   `{:error, {:already_tracing, pid}}`.
 
-* **VM-wide cost while active**: about 0.35-0.7 us on every telemetry call,
-  including events nobody cares about. Captures are time-boxed for this
-  reason.
+* **VM-wide cost while active**: about 0.3-1.0 us (median) on every
+  telemetry call, including events nobody cares about; a full capture
+  (observer + tracer) adds 1.2-2.7 us per observed call (BENCHMARKS.md,
+  "Final audit re-measurement"). Captures are time-boxed for this reason.
 * **OTP 26 (legacy backend):**
   * one tracer per process: processes already traced by another tool
     (dbg, recon_trace, observer) are skipped (reported as
@@ -160,12 +162,17 @@ fundamental to the approach and should stay documented after the MVP.
 
 ## Mix tasks
 
-* `--format json` without `--output` keeps stdout clean by compiling with a
-  quiet shell and printing progress to stderr. Two cases are outside
-  TeleScope's control: the very first run in a project, when Mix compiles
-  the TeleScope dependency itself to find the task, and `--runtime`, when
-  the application's own logs go to stdout. Use `--output`, or run
-  `mix compile` first.
+* `--format json` without `--output` compiles the project with a quiet
+  shell and prints progress to stderr, but stdout is clean only once the
+  dependencies are compiled. Before a task from a dependency can run, Mix
+  compiles stale dependencies (TeleScope included) and prints that output to
+  stdout: on a cold build (fresh CI checkout, empty `_build`), after a
+  dependency update, and, for a `path:` dependency, after every compilation
+  of the project (Mix makes path dependencies inherit the project's config
+  files, including `_build/ENV/.mix/compile.lock`). With `--runtime`, the
+  application's own logs also go to stdout. Use `--output FILE` for
+  machine-readable output; it always contains only the JSON document.
+  Otherwise run `mix deps.compile` first.
 * `mix telemetry.check` exits `2` for invalid usage and when the capture
   cannot start; a compilation failure of the project exits non-zero as
   reported by `mix compile`.
@@ -186,11 +193,17 @@ fundamental to the approach and should stay documented after the MVP.
 
 ## Not yet verified
 
-* `:telemetry.persist/0` (telemetry 1.4): each attach/detach then rewrites a
-  persistent term (a VM-wide literal-area scan). Functionally expected to
-  work; not measured.
-* Umbrella projects, Postgres-backed apps under `--runtime --serve`,
-  Elixir 1.16/1.18/1.19 and OTP 28 (not installed on the audit machine).
+* `:telemetry.persist/0` (telemetry 1.4): verified functionally by the final
+  audit (a capture after `persist/0` observed every expected event), but not
+  covered by an automated test. Each attach/detach then rewrites a
+  persistent term (a VM-wide literal-area scan): one `attach` went from
+  15 us to 4.5 ms with 200 handlers attached.
+* Umbrella projects: verified manually by the final audit (static check,
+  JSON, `--runtime` from the umbrella root), not by an automated test.
+  Diagnostic locations are relative to the child application.
+* Elixir 1.16 (not tested locally or in CI); Elixir/OTP pairs other than
+  those in COMPATIBILITY_REVIEW.md; macOS and Windows.
+* Postgres-backed apps under `--runtime --serve`.
 
 ## Environment
 

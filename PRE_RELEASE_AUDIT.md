@@ -1,5 +1,10 @@
 # TeleScope pre-release audit
 
+> **Historical document.** This is the first pre-release audit (2026-11). Its test counts and "open" items are no longer current: P2-8 (mix task tests) was done in `test/integration/cli_test.exs`; P2-7 is partly done (Elixir 1.18/1.19 and OTP 28 now run in CI; umbrella projects were verified manually). The current release status, verified
+> results and open issues are in
+> [TELESCOPE_FINAL_RELEASE_AUDIT.md](TELESCOPE_FINAL_RELEASE_AUDIT.md)
+> (final release audit, 2026-12-14, and its remediation).
+
 **Scope:** every module under `lib/`, the mix tasks, tests, benchmarks,
 documentation and packaging of `HataluliRandima/tele_scope` (branch `audit`,
 base commit `78d7e65`), audited before a first public release.
@@ -115,8 +120,8 @@ failure modes below. 30 randomized-seed runs: no flaky test.
 | P2-4 | README claimed telemetry 1.0-1.3 support without tests; on 1.0.0 handler-failure detection does not work (no failure event before 1.1) | README, `observer_test.exs` (124) | **Fixed**: tested 1.0.0-1.4.3; requirement documented; test skips with reason on 1.0 |
 | P2-5 | Public API boundary undefined: every module is public | `lib/` | **Partly fixed**: docs group internals as "Internals (unstable)". Recommend `@moduledoc false` or explicit stability notes before 1.0 |
 | P2-6 | The `:telemetry.persist/0` (1.4) path is untested: each observer attach/detach then rewrites a persistent term (VM-wide literal-area scan) | `observer.ex` attach | **Open**, documented in LIMITATIONS.md |
-| P2-7 | Umbrella projects, Postgres-backed `--runtime --serve`, OTP 28, Elixir 1.16/1.18/1.19 untested | - | **Open** (not installed) |
-| P2-8 | Mix tasks have no automated tests (exercised manually on two apps) | `lib/mix/tasks/*` | **Open** |
+| P2-7 | Umbrella projects, Postgres-backed `--runtime --serve`, OTP 28, Elixir 1.16/1.18/1.19 untested | - | **Partly done** (final audit): 1.18/27 and 1.19/28 in CI, 1.19/28 locally, umbrella verified manually; Elixir 1.16 and Postgres `--serve` still untested |
+| P2-8 | Mix tasks have no automated tests (exercised manually on two apps) | `lib/mix/tasks/*` | **Done** after this audit: `test/integration/cli_test.exs` |
 | P2-9 | Atoms are created from scanned files (`String.to_atom` on metric names `analyzer.ex:380`, Ecto prefixes `rules/ecto.ex:60`, ebin dir names `scanner.ex:140`, plus `binary_to_term` inside debug-info decoding) | discovery | **Documented** trust boundary (SECURITY_REVIEW.md) |
 | P2-10 | Tracer uses a bit of the VM-global trace control word (new in this audit) | `tracer.ex` (85) | **Documented**; shared by concurrent TeleScope session tracers by design |
 | P2-11 | Hexdocs relative links to repository files were broken | docs | **Fixed** (0 doc warnings) |

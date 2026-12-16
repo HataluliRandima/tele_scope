@@ -1,5 +1,10 @@
 # Release checklist - TeleScope v0.1.0
 
+> **Historical document.** Written for the first pre-release audit (2026-11); updated during the final audit remediation where its status had become wrong. Section H of the final audit is the authoritative list of release blockers. The current release status, verified
+> results and open issues are in
+> [TELESCOPE_FINAL_RELEASE_AUDIT.md](TELESCOPE_FINAL_RELEASE_AUDIT.md)
+> (final release audit, 2026-12-14, and its remediation).
+
 Status legend: **[x]** done and verified in the pre-release audit,
 **[ ]** open, **[~]** partially done. Items marked *(maintainer)* need a
 decision or credentials and were deliberately not done by the audit.
@@ -21,10 +26,10 @@ decision or credentials and were deliberately not done by the audit.
 - [x] Green on `:telemetry` 1.0.0 (1 documented skip), 1.1.0, 1.2.1, 1.3.0, 1.4.3
 - [x] Multi-node (`:peer`) test green (`mix test --include peer`)
 - [x] No flaky tests in 30 randomized-seed runs
-- [~] **CI workflow** `.github/workflows/ci.yml` added *(P1-8)*: test matrix (Elixir 1.15/26, 1.17/27, 1.18/27, 1.19/28, 1.20/29), telemetry 1.0.0-1.3.0, format/docs/hex.build, fresh-Phoenix smoke test. Validated locally: YAML + `actionlint` clean; the `quality`, `telemetry-versions` (1.0.0) and `phoenix-smoke` job scripts executed successfully; the `test` job equals the local matrix. **Not yet run on GitHub** - push and confirm green before publishing (Elixir 1.18/1.19 and OTP 28 were never run locally)
+- [~] **CI workflow** `.github/workflows/ci.yml` added *(P1-8)*: test matrix (Elixir 1.15/26, 1.17/27, 1.18/27, 1.19/28, 1.20/29), telemetry 1.0.0-1.3.0, format/docs/hex.build, fresh-Phoenix smoke test. Validated locally: YAML + `actionlint` clean; the `quality`, `telemetry-versions` (1.0.0) and `phoenix-smoke` job scripts executed successfully; the `test` job equals the local matrix. **Run on GitHub:** runs 1, 2, 5 and 6 green; runs 3 and 4 failed on order-dependent CLI integration tests (root cause fixed in the final audit remediation, TS-M5). Elixir 1.19/OTP 28 also verified locally in the final audit; 1.18 in CI only
 - [x] Mix task integration tests against a generated fixture project *(P2-8)*: `test/integration/cli_test.exs` (exit codes 0/1/2, strict mode, JSON on stdout, `--runtime`), run in CI with `--include integration`
 - [x] Diagnostic codes are stable and documented (`DIAGNOSTICS.md`; a test fails if a code is undocumented or renumbered)
-- [ ] Umbrella project, OTP 28, Elixir 1.16/1.18/1.19 *(P2-7)*
+- [~] Umbrella project (verified manually, no automated test), OTP 28 and Elixir 1.18/1.19 (CI; 1.19/28 also locally); Elixir 1.16 still untested *(P2-7)*
 
 ## C. Packaging (Hex)
 
@@ -53,7 +58,8 @@ decision or credentials and were deliberately not done by the audit.
 
 - [x] `.gitignore`: `_build`, `deps`, `doc`, `*.tar`, `_build_matrix`, `.elixir_ls`, spike DB files
 - [x] Empty directories removed
-- [ ] Merge branch `audit`, tag `v0.1.0-rc.1` *(maintainer)*
+- [x] Merge branch `audit` (PRs #1-#3)
+- [ ] Tag `v0.1.0-rc.1` on the published commit *(maintainer)*
 - [ ] GitHub repository description/topics; issue templates (optional)
 
 ## F. Before promoting rc -> 0.1.0

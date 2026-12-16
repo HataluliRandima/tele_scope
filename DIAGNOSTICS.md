@@ -185,6 +185,13 @@ inspected; TeleScope never records values.
 
 Matching works on whole `_`-, `-`-, `.`- or camelCase-separated words, so
 `author_id`, `passenger_count` and `tokenizer_ms` are not flagged.
+Unambiguous words (`password`, `secret`, `authorization`, `credential`, ...)
+match anywhere in the key. Ambiguous words (`token`, `auth`, `cookie`,
+`pwd`) match only as the last word, where the key names the value itself:
+`access_token`, `basic_auth` and `session_cookie` are flagged, while
+`token_count`, `auth_method` and `cookie_count` are not. The plural `tokens`
+is never flagged, so LLM usage measurements such as `prompt_tokens` and
+`total_tokens` do not fail `--strict`.
 
 **Fix:** make sure nothing attached to the event exports that value, or
 stop passing it in the event.
