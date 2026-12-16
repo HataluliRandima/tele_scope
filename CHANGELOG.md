@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 (2026-12-16)
 
-Preparation for 0.1.0 (final release audit TS-L10 and TS-L9).
+First stable release: everything in v0.1.0-rc.1, plus a defined public
+interface (STABILITY.md) and the remaining CI gaps closed (final release
+audit TS-L10 and TS-L9). From this version on, the public interface follows
+Semantic Versioning.
 
 ### Added
 - STABILITY.md defines what Semantic Versioning covers: the CLI options and
@@ -28,7 +31,7 @@ Preparation for 0.1.0 (final release audit TS-L10 and TS-L9).
 - GitHub Actions are pinned to commit SHAs, and the Phoenix generator used by
   the smoke test is pinned (`phx_new` 1.8.19).
 
-## v0.1.0-rc.1 (unreleased)
+## v0.1.0-rc.1 (2026-12-16)
 
 First release candidate, following the engineering spike, real-app
 validation (VALIDATION.md), the pre-release audit (PRE_RELEASE_AUDIT.md), a

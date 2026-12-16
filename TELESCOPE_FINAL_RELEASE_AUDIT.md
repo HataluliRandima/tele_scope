@@ -1164,17 +1164,32 @@ is listed as a follow-up.
 |---|---|
 | `mix clean`, `mix deps.get`, `mix compile --warnings-as-errors`, `mix format --check-formatted`, `mix deps.unlock --check-unused`, `mix docs --warnings-as-errors`, `mix hex.audit`, `mix_audit`, `mix hex.build` (Elixir 1.17.0 / OTP 26.1.2) | all exit 0; package now includes STABILITY.md |
 | `mix test --include peer --include integration --warnings-as-errors` (1.17.0 / 26.1.2) | **2 doctests, 193 tests, 0 failures** (was 183) |
-| Full suite on the other local pairs; integration tests (CLI + umbrella) repeated | Elixir 1.15.8 / OTP 26.1.2: **2 doctests, 193 tests, 0 failures**. The remaining pairs (1.17/27, 1.19/28, 1.20.1/29.0, 1.20.5/29.1) and 5 repeated integration runs on OTP 26 and 29 were **still running when this was committed**: not yet verified |
+| Full suite on the other local pairs; integration tests (CLI + umbrella) repeated | **2 doctests, 193 tests, 0 failures on each of Elixir 1.15.8/26.1.2, 1.17.0/27.0, 1.19.7/28.5, 1.20.1/29.0 and 1.20.5/29.1.3.** `test/integration/` repeated 5x with random seeds on 1.17.0/26.1.2: **5/5 passed**; the OTP 29 repetitions were still running when the 0.1.0 release commit was made |
+| GitHub Actions on PR #5 (`fa84a28`) | **all 13 jobs passed**, including Elixir 1.16 / OTP 26, `:telemetry` 1.4.0, the `mix_audit` step (inside "format, docs, package") and the pinned-`phx_new` smoke test; merged as `f566879` |
 
-### L.4 Remaining for 0.1.0
+### L.4 Release of 0.1.0
 
-1. Push the branch, open a PR, and confirm CI green, including the new
-   Elixir 1.16, `:telemetry` 1.4.0 and `mix_audit` steps, which have not run
-   yet.
-2. Validate the published rc from Hex in a fresh Phoenix app (`--strict` and
-   `--runtime --serve`).
-3. Bump the version to `0.1.0`, date the CHANGELOG entry, tag and publish
-   (maintainer).
+* **Package validation, instead of a published rc.** The maintainer chose
+  to go straight to 0.1.0 without publishing `0.1.0-rc.1` to Hex. The exact
+  package (`mix hex.build --unpack` from `main` at `f566879`) was installed
+  into a fresh `mix phx.new --database sqlite3` app (Phoenix generator
+  1.8.16, Elixir 1.17.0 / OTP 26.1.2):
+  * `mix telemetry.check --strict`: exit 0, 86 events from 927 modules,
+    0 warnings; `--format json --output` valid (`schema_version` 1).
+  * `mix telemetry.check --runtime --serve --duration 20000 --strict`, with
+    20 live HTTP requests: exit 0, 0 warnings, no limitations.
+  * `mix telemetry.explore --runtime --serve` with live requests observed
+    `phoenix.endpoint.init/start/stop`, `phoenix.router_dispatch.start/stop`,
+    `bandit.request.stop`, `ecto.repo.init` and `val_app.repo.query` (26).
+  * Not covered: Hex's own download and dependency resolution.
+* **Version bump** on branch `release-0.1.0`: `@version "0.1.0"`, CHANGELOG
+  `## v0.1.0 (2026-12-16)`, README status and Hex installation line. After
+  the bump: compile `--warnings-as-errors`, full suite (2 doctests, 193
+  tests, 0 failures, Elixir 1.17.0 / OTP 26.1.2), format, docs, `hex.audit`
+  and `hex.build` (version `0.1.0`) all pass.
+* **Remaining (maintainer):** merge the release PR; tag `v0.1.0` on the
+  merge commit (the hexdocs `source_ref` points to it); run
+  `mix hex.publish`.
 
 Not blocking: TS-L2, TS-L5, TS-L6, TS-L7; GitHub Actions major-version
 upgrade (Node 24 actions).
