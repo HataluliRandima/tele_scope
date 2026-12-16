@@ -3,9 +3,9 @@
 **Find, observe and check the `:telemetry` events of an Elixir or Erlang
 application, including those emitted by its dependencies.**
 
-> Status: **release candidate** (`0.1.0-rc.1`), not yet published on Hex.
-> What is covered by Semantic Versioning (the CLI and its exit statuses,
-> diagnostic codes, the `TeleScope` API and the JSON schema) is defined in
+> Status: `0.1.0`, the first stable release. What is covered by Semantic
+> Versioning (the CLI and its exit statuses, diagnostic codes, the
+> `TeleScope` API and the JSON schema) is defined in
 > [STABILITY.md](STABILITY.md); modules grouped as "Internals" in the docs
 > are not covered. See also the [CHANGELOG](CHANGELOG.md) and
 > [ROADMAP](ROADMAP.md).
@@ -76,11 +76,7 @@ only, so it never ships in a release:
 ```elixir
 def deps do
   [
-    # until 0.1.0 is published on Hex:
-    {:tele_scope, github: "HataluliRandima/tele_scope", only: [:dev, :test], runtime: false}
-
-    # once published (pre-releases must be requested explicitly):
-    # {:tele_scope, "~> 0.1.0-rc.1", only: [:dev, :test], runtime: false}
+    {:tele_scope, "~> 0.1", only: [:dev, :test], runtime: false}
   ]
 end
 ```
